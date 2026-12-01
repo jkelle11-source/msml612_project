@@ -1711,6 +1711,23 @@ The runs came back to the Mac as one archive of the volume's study folders and l
 run's `checkpoint.pt` (used only to resume). `results/ablation.json` and `results/ablation.md` were
 written there, from `outputs/ablation` and `outputs/sweep`.
 
+**Caveat: the T table.** Two test patients' records hold impossible observed pH readings: 734 and
+735 in record 140525 (likely 7.34 and 7.35 with the decimal point lost), and 187 in record 141680,
+about 520 and 130 in the model's standardized units. Each record also has one held-out pH entry with a
+normal true value (7.33 and 7.46), which the model imputes from context that includes the impossible
+readings. Those 2 of the 26,027 scored entries (0.008%) blow up the test MAE of T = 100 at seed 42
+(they add 0.19 to its 0.41) and of T = 200 at every seed (they add 1.6, about 12,400 and 57 to its
+1.92, 12,396 and 57.07). The likely reason, not proven: the model never saw inputs like these in
+training, so its noise prediction for those entries is wrong, and each sampling step multiplies the
+current guess by 1/√(1 − β_t), which a wrong prediction fails to cancel. Over the whole chain those
+factors multiply to 173 at T = 50 but 7 × 10⁸ at T = 200, since β rises to 0.5 and a longer chain
+spends more of its steps at large β. T = 50 imputes impossible values there too (pH 9 to 62), but the
+two entries add only 0.0001 to 0.0025 to its MAE. The table's verdicts stay on all patients, as fixed
+before any run (PROJECT_PLAN §3.5). Its planned read without the 12 bad-value patients, both records
+among them, shows neither T value failing: against T = 50, T = 100 is +0.0118 ± 0.0080 (95% CI
+−0.0228 to +0.0464) and T = 200 is +0.0365 ± 0.0095 (95% CI −0.0046 to +0.0776). More steps is
+mildly worse by the ±1 SE bar, and neither 95% CI excludes 0.
+
 **The table.** `diffusion/ablation_table.py` sets each value against the sweep's, seed by seed, and
 writes `results/ablation.json` (every number, and each ablation run's manifest entry: config, rerun
 command, GPU, seconds, weights, gates) and `results/ablation.md` (a table per study). It reads the run

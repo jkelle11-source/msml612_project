@@ -54,10 +54,10 @@
 - Beside each paired Δ, the same Δ without the test patients whose record holds a known bad value (`diffusion.headline.bad_value_patients`; added Nov 25, §3.5, before any M8 run). It is planned, not post-hoc, and the verdict stays on all patients. It needs each run's saved median (`median_test_<holdout>_0.1.npy`), as M7-2's did.
 
 **Definition of Done**
-- [ ] All three studies complete at ~35–40 total runs (or the reduced `T` design is documented).
-- [ ] `n_heads = 8` held constant across the `d_model` sweep.
-- [ ] Each study reports paired-Δ ± SE, with its Δ without the bad-value patients beside it (§3.5); overlapping cells labeled null.
-- [ ] Results reproducible from the run manifest.
+- [x] All three studies complete at ~35–40 total runs (or the reduced `T` design is documented).
+- [x] `n_heads = 8` held constant across the `d_model` sweep.
+- [x] Each study reports paired-Δ ± SE, with its Δ without the bad-value patients beside it (§3.5); overlapping cells labeled null.
+- [x] Results reproducible from the run manifest.
 
 ---
 
