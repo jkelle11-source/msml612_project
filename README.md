@@ -1688,6 +1688,29 @@ assumes those ratios and is rough: the first `d_model` run's epoch and scoring t
 
 At 8–9 compute units an hour, about 450–510 units.
 
+**How it ran (Nov 30 to Dec 1).** Colab's A100 runtime was unavailable when the ablation was due, so
+it ran on RunPod, on the same GPU (`NVIDIA A100-SXM4-80GB`, TF32 on) and from the same `COMMIT`, with
+no change to the code: `notebooks/M8-1_Ablation_1.ipynb` is the RunPod version of the cells above.
+Three pods, one per study, ran at once and shared one network volume at `/workspace`, which held the
+dataset (its SHA-256 checked), the sweep's `ext1+2_random_seed42` for the rerun check, and `OUT`. Each
+pod ran its study as a detached job logging to `/workspace/logs`, and
+`notebooks/M8-1_Ablation_<study>.ipynb` is each pod's notebook as it ran. The `steps` pod ran the
+rerun check first, and it reproduced the sweep's run exactly: the same final weights, training history
+and medians on both holdouts, byte for byte. So the sweep's runs stand as each study's third value.
+
+A RunPod container sees the host's 128 CPUs but may use about 15 of them, so torch started 128 threads
+and an epoch took 40 s, not Colab's 11. Each job was stopped within its first half hour and restarted
+with `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` at 6, which the notebook now sets,
+and epochs took 11–13 s. The thread count changes speed, not numbers: the rerun check trained its
+first 10 epochs before the cap and the rest after it, resuming from its checkpoint, and still
+reproduced the sweep's run byte for byte.
+
+Measured after the cap: `d_model` 10.5 h (the rough 15 above), `steps` 16.0 h with the rerun check,
+and `encoder_layers` 21.4 h, so about 48 GPU hours, 22 h from start to finish, at $2.20 an hour a pod.
+The runs came back to the Mac as one archive of the volume's study folders and logs, without each
+run's `checkpoint.pt` (used only to resume). `results/ablation.json` and `results/ablation.md` were
+written there, from `outputs/ablation` and `outputs/sweep`.
+
 **The table.** `diffusion/ablation_table.py` sets each value against the sweep's, seed by seed, and
 writes `results/ablation.json` (every number, and each ablation run's manifest entry: config, rerun
 command, GPU, seconds, weights, gates) and `results/ablation.md` (a table per study). It reads the run
