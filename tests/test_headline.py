@@ -364,8 +364,15 @@ def test_the_committed_record_labels_every_null_and_carries_every_ci():
         assert row["verdict"] in md and len(row["delta"]["ci95"]) == 2
     assert committed["m8_4"]["line"] in md
 
-@pytest.mark.skipif(not (REAL_SWEEP / "base_random_seed42" / "median_test_random_0.1.npy").exists(),
-                    reason="the sweep's folder is not here (outputs/sweep)")
+def whole_sweep_here():
+    """Every median the post-hoc read loads: each run's, under both headline holdouts. A partial copy
+    (M7-3 and M9-2 copy only the runs they read) is not the sweep's folder."""
+    store = real("sweep.json")
+    return all((REAL_SWEEP / run["run"] / f"median_test_{holdout.replace('/', '_')}.npy").exists()
+               for variants in store["runs"].values() for runs in variants.values() for run in runs.values()
+               for holdout in ("random/0.1", "block/0.1"))
+
+@pytest.mark.skipif(not whole_sweep_here(), reason="the sweep's whole folder is not here (outputs/sweep)")
 def test_the_committed_post_hoc_read_matches_the_sweeps_medians():
     from data.physionet import load_dataset
     from diffusion.run import DATASET_PATH

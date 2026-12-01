@@ -46,6 +46,7 @@ diffusion/     # training data feed, loop and random streams around the
                #   The sweep's driver (sweep.py); resuming a run (run.py).  [M6-2]
                #   The sweep's run manifest (manifest.py).                  [M7-1]
                #   Trajectories and their figure (trajectories*.py).        [M7-3]
+               #   Per-variable analysis and its figures (per_variable*.py).[M9-2]
                #   The headline table: paired Δ ± SE, CI (headline.py).     [M7-2]
                #   The ablation's driver (ablation.py).                     [M8-1]
                #   The ablation's table (ablation_table.py).                [M8-1]
@@ -60,6 +61,7 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Single-seed health runs (health_seed42.json).            [M5-3]
                #   The sweep's runs (sweep.json, sweep_manifest.json).      [M7-1]
                #   Trajectory figure and its read (trajectories/).          [M7-3]
+               #   Per-variable table, figures and read (per_variable*).    [M9-2]
                #   The headline table (headline.json, headline.md).         [M7-2]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
 configs/       # frozen protocol config (config.yaml).
@@ -2014,6 +2016,58 @@ two seeds through every step. They recompute each curve, panel score, test score
 independently, and check that the draws come from the chosen seed's weights with the frozen noise.
 The figure test checks which data each curve and marker draws, and is skipped where matplotlib is
 missing (`uv run --group plots pytest` includes it).
+
+## Per-variable analysis (M9-2)
+
+Each of the 35 variables' test MAE at 10% (random holdout, random regime, seeds 42–46), for the best
+variant (Ext 1+2, "lowest mean test MAE, not separated from base") against base, and Ext 2's effect, alone
+and beside Ext 1. The table is [`results/per_variable.md`](results/per_variable.md) (generated, with
+`results/per_variable.json`). The written read, for the report and slides, is
+[`results/per_variable_interpretation.md`](results/per_variable_interpretation.md). The figures are
+`results/per_variable_deltas.png` and `results/per_variable_autocorrelation.png` (and `.pdf`).
+
+```text
+uv run python -m diffusion.per_variable                       # results/per_variable.json and .md
+uv run --group plots python -m diffusion.per_variable_plot    # the two figures
+```
+
+It reads each run's per-variable MAE from `results/sweep.json`, so it needs no weights. The paired Δ,
+its SE, its 95% CI and the ±1 SE verdict are `diffusion.headline`'s.
+
+- **Ranking:** the top and bottom 5 are ranked by relative Δ, the Δ over the reference variant's MAE
+  for that variable. Each comes with its SE and its number of held-out values; fewer than 30 is
+  flagged ‡.
+- **Untrusted variables:** pH, Temp, PaCO2 and PaO2 are flagged † everywhere ([Dataset](#dataset)) and
+  left out of the hypothesis test.
+- **Chance:** the record counts how many variables separate against the about 13 of 35 that would by
+  chance, and nothing corrects for the 35 comparisons.
+- **Autocorrelation:** the correlation of a variable's standardized values one hour apart, over the
+  training split's pairs of consecutive hours both observed, with the known bad values left out. It is
+  given only where there are at least 1,000 such pairs: the vitals and blood gases. A correlation over
+  successive values at any gap would rank the slow labs highest (BUN, Creatinine ≈ 0.97), because their
+  variance is mostly between patients.
+- **The hypothesis** (PROJECT_PLAN §4.2) is checked on HR and SysABP, and by Spearman's ρ between
+  autocorrelation and Ext 2's relative Δ over the 11 trusted variables that have one, with a
+  permutation p-value.
+- **Post-hoc column:** with `--sweep-dir` holding every random-regime run's
+  `median_test_random_0.1.npy`, each Δ is shown again without the 12 test patients whose record holds a
+  known bad value. `--skip-post-hoc` leaves that column out.
+
+What it found:
+
+- **Ext 1+2 − base:** 12 variables separate as gains and 3 as harms. About 13 of 35 would separate by
+  chance, but an even split would be unlikely (exploratory sign test, p = 0.035).
+- **The top and bottom 5** are mostly sparse labs with few held-out values, the noisiest MAEs.
+- **Ext 2 does not help more where autocorrelation is high.** It harms HR by 0.3%, does nothing to
+  SysABP, and ρ = +0.22 (p = 0.52), the wrong direction.
+- **84% of Ext 2's pooled harm is pH†.** Without the 12 patients (post-hoc), Ext 2's pH Δ falls from
+  +0.1526 to +0.0010, and no other variable's Δ, for either contrast, moves by more than 0.0064.
+
+Tests (`tests/test_per_variable.py`): ranks, Spearman's ρ and the sign test by hand; autocorrelation
+only one hour apart and only with enough pairs, and Set A's values for HR, SysABP and the labs; on a
+fake store, every variable's contrasts, the rankings, the tally, the flags, the hypothesis's variables
+and the markdown; the post-hoc cut leaving out exactly the patients with a bad value, and refusing a
+missing median or another scoring's; and the figures, where matplotlib is installed.
 
 ---
 
