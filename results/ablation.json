@@ -1,0 +1,3583 @@
+{
+ "note": "M8-1's ablation: each study's values against the sweep's, at seeds 42-44, each run against the sweep's run of its own cell (regime, variant and seed)",
+ "units": "standardized (train-split z-scores)",
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "seeds": [
+  42,
+  43,
+  44
+ ],
+ "commits": {
+  "ablation": "aec24a145f5d8a566d6d1e7b5b26775c262ff95c",
+  "sweep": "20a470d30a393f02e199e1d37e5ba6a216d16279"
+ },
+ "rerun_check": {
+  "run": "ext1+2_random_seed42",
+  "folder": "outputs/ablation/rerun-check",
+  "reproduces": true
+ },
+ "excluded": {
+  "rule": "test patients whose record holds a known bad value (data.physionet.known_bad_values)",
+  "record_ids": [
+   132792,
+   132798,
+   133282,
+   136499,
+   136716,
+   136965,
+   138522,
+   138889,
+   140525,
+   141680,
+   142195,
+   142564
+  ],
+  "planned": "before any M8 run (PROJECT_PLAN §3.5, Nov 25); changes no verdict"
+ },
+ "studies": {
+  "d_model": {
+   "setting": "diffusion.channels",
+   "sweep_value": 64,
+   "values": [
+    64,
+    128,
+    256
+   ],
+   "runs": {
+    "random": [
+     "ext1+2"
+    ]
+   },
+   "cells": {
+    "random": {
+     "ext1+2": {
+      "random/0.1": {
+       "64": {
+        "mae": {
+         "mean": 0.21820930633761781,
+         "se": 0.0005673276476130442,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.21776978493199436,
+         "43": 0.21752314337933132,
+         "44": 0.2193349907015277
+        },
+        "mae_without": {
+         "mean": 0.21733054097746943,
+         "se": 0.0012040234989638193,
+         "n_seeds": 3
+        }
+       },
+       "128": {
+        "mae": {
+         "mean": 0.2133983460294282,
+         "se": 0.000892698716182402,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.21167832344781856,
+         "43": 0.21467293509663427,
+         "44": 0.2138437795438318
+        },
+        "mae_without": {
+         "mean": 0.2121384968950835,
+         "se": 0.00031571095106398866,
+         "n_seeds": 3
+        }
+       },
+       "256": {
+        "mae": {
+         "mean": 0.21439352616196353,
+         "se": 0.00013511263123600957,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.21454625406836383,
+         "43": 0.2145102215501937,
+         "44": 0.21412410286733313
+        },
+        "mae_without": {
+         "mean": 0.2132332062949086,
+         "se": 0.00029975541870541313,
+         "n_seeds": 3
+        }
+       }
+      }
+     }
+    }
+   },
+   "contrasts": [
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 128,
+     "against": 64,
+     "delta": {
+      "mean": -0.004810960308189588,
+      "se": 0.0009955712753179477,
+      "n_seeds": 3,
+      "ci95": [
+       -0.009094558042650181,
+       -0.000527362573728994
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.006091461484175803,
+       "43": -0.002850208282697053,
+       "44": -0.005491211157695908
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": true,
+     "verdict": "SE-separated: d_model 128 is better than d_model 64, by 4.8 SE. The 95% CI excludes 0.",
+     "delta_without": {
+      "mean": -0.005192044082385948,
+      "se": 0.0013303591052815811,
+      "n_seeds": 3,
+      "ci95": [
+       -0.01091611767780306,
+       0.0005320295130311634
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.005770348366824135,
+       "43": -0.0026537278370016015,
+       "44": -0.007152056043332106
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 256,
+     "against": 64,
+     "delta": {
+      "mean": -0.003815780175654241,
+      "se": 0.0007001983232249088,
+      "n_seeds": 3,
+      "ci95": [
+       -0.006828490591672865,
+       -0.0008030697596356174
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.0032235308636305304,
+       "43": -0.0030129218291376214,
+       "44": -0.005210887834194572
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": true,
+     "verdict": "SE-separated: d_model 256 is better than d_model 64, by 5.4 SE. The 95% CI excludes 0.",
+     "delta_without": {
+      "mean": -0.004097334682560831,
+      "se": 0.0009460718542309411,
+      "n_seeds": 3,
+      "ci95": [
+       -0.008167953584383152,
+       -2.6715780738509505e-05
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.003808592813702022,
+       "43": -0.002622252944023268,
+       "44": -0.005861158289957202
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": true
+    }
+   ]
+  },
+  "steps": {
+   "setting": "diffusion.num_steps",
+   "sweep_value": 50,
+   "values": [
+    50,
+    100,
+    200
+   ],
+   "runs": {
+    "random": [
+     "ext1+2"
+    ]
+   },
+   "cells": {
+    "random": {
+     "ext1+2": {
+      "random/0.1": {
+       "50": {
+        "mae": {
+         "mean": 0.21820930633761781,
+         "se": 0.0005673276476130442,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.21776978493199436,
+         "43": 0.21752314337933132,
+         "44": 0.2193349907015277
+        },
+        "mae_without": {
+         "mean": 0.21733054097746943,
+         "se": 0.0012040234989638193,
+         "n_seeds": 3
+        }
+       },
+       "100": {
+        "mae": {
+         "mean": 0.29332965938543193,
+         "se": 0.06020797383144315,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.41323528296314116,
+         "43": 0.24296754175778157,
+         "44": 0.22378615343537311
+        },
+        "mae_without": {
+         "mean": 0.2290849082563774,
+         "se": 0.007011021928323043,
+         "n_seeds": 3
+        }
+       },
+       "200": {
+        "mae": {
+         "mean": 4151.675921397623,
+         "se": 4122.213459212106,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 1.9211413444977854,
+         "43": 12396.04136627914,
+         "44": 57.06525656923169
+        },
+        "mae_without": {
+         "mean": 0.25380503037610275,
+         "se": 0.00854238639568799,
+         "n_seeds": 3
+        }
+       }
+      }
+     }
+    }
+   },
+   "contrasts": [
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 100,
+     "against": 50,
+     "delta": {
+      "mean": 0.07512035304781416,
+      "se": 0.06047697751073542,
+      "n_seeds": 3,
+      "ci95": [
+       -0.18509109566968412,
+       0.33533180176531246
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.1954654980311468,
+       "43": 0.02544439837845025,
+       "44": 0.00445116273384541
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: T 100 is worse than T 50, by 1.2 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.1851.",
+     "delta_without": {
+      "mean": 0.011754367278907968,
+      "se": 0.008042353737770251,
+      "n_seeds": 3,
+      "ci95": [
+       -0.022849090157970417,
+       0.04635782471578635
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.004152820494266463,
+       "43": 0.027831163064127862,
+       "44": 0.003279118278329579
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 200,
+     "against": 50,
+     "delta": {
+      "mean": 4151.457712091285,
+      "se": 4122.2138005461975,
+      "n_seeds": 3,
+      "ci95": [
+       -13584.997863470215,
+       21887.913287652787
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 1.703371559565791,
+       "43": 12395.82384313576,
+       "44": 56.84592157853017
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: T 200 is worse than T 50, by 1.0 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 13584.9979.",
+     "delta_without": {
+      "mean": 0.03647448939863333,
+      "se": 0.00954900731553314,
+      "n_seeds": 3,
+      "ci95": [
+       -0.004611575574567282,
+       0.07756055437183393
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.04654144760735218,
+       "43": 0.04549600536557319,
+       "44": 0.017386015222974616
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": false
+    }
+   ],
+   "near_pure_noise": {
+    "signal_below": 0.05,
+    "beta": [
+     0.0001,
+     0.5
+    ],
+    "schedule": "quad",
+    "steps": {
+     "50": 8,
+     "100": 32,
+     "200": 91
+    }
+   }
+  },
+  "encoder_layers": {
+   "setting": "model.mask_encoder_layers",
+   "sweep_value": 2,
+   "values": [
+    1,
+    2,
+    3
+   ],
+   "runs": {
+    "random": [
+     "ext1+2"
+    ],
+    "block-aware": [
+     "ext1"
+    ]
+   },
+   "cells": {
+    "random": {
+     "ext1+2": {
+      "random/0.1": {
+       "1": {
+        "mae": {
+         "mean": 0.21914394986475708,
+         "se": 0.00020678404619534625,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.218812056266526,
+         "43": 0.2190962055202268,
+         "44": 0.2195235878075185
+        },
+        "mae_without": {
+         "mean": 0.21747818102313202,
+         "se": 0.0010897590555645745,
+         "n_seeds": 3
+        }
+       },
+       "2": {
+        "mae": {
+         "mean": 0.21820930633761781,
+         "se": 0.0005673276476130442,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.21776978493199436,
+         "43": 0.21752314337933132,
+         "44": 0.2193349907015277
+        },
+        "mae_without": {
+         "mean": 0.21733054097746943,
+         "se": 0.0012040234989638193,
+         "n_seeds": 3
+        }
+       },
+       "3": {
+        "mae": {
+         "mean": 0.2202812338464505,
+         "se": 0.002953717999226902,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.2226927020914996,
+         "43": 0.21440517149839292,
+         "44": 0.22374582794945905
+        },
+        "mae_without": {
+         "mean": 0.21803456659023754,
+         "se": 0.002073941509820749,
+         "n_seeds": 3
+        }
+       }
+      },
+      "block/0.1": {
+       "1": {
+        "mae": {
+         "mean": 0.3674392456997422,
+         "se": 0.00017425180365579794,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.36776239416394935,
+         "43": 0.3671646565314916,
+         "44": 0.3673906864037856
+        },
+        "mae_without": {
+         "mean": 0.3461894448954255,
+         "se": 0.0002563949440658957,
+         "n_seeds": 3
+        }
+       },
+       "2": {
+        "mae": {
+         "mean": 0.3680086423427036,
+         "se": 0.0012457179916384102,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.36853877026046544,
+         "43": 0.36563534138642834,
+         "44": 0.36985181538121686
+        },
+        "mae_without": {
+         "mean": 0.3471759671644534,
+         "se": 0.001235474035054981,
+         "n_seeds": 3
+        }
+       },
+       "3": {
+        "mae": {
+         "mean": 0.36913409391564844,
+         "se": 0.0013304248948014408,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.37107669347323785,
+         "43": 0.366588049261878,
+         "44": 0.36973753901182943
+        },
+        "mae_without": {
+         "mean": 0.3473768672441207,
+         "se": 0.0008047241260474331,
+         "n_seeds": 3
+        }
+       }
+      }
+     }
+    },
+    "block-aware": {
+     "ext1": {
+      "random/0.1": {
+       "1": {
+        "mae": {
+         "mean": 0.22406685863866227,
+         "se": 0.0014561574732245776,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.22581387325457894,
+         "43": 0.2211753972407124,
+         "44": 0.2252113054206954
+        },
+        "mae_without": {
+         "mean": 0.22144651220119557,
+         "se": 0.0003767979593494836,
+         "n_seeds": 3
+        }
+       },
+       "2": {
+        "mae": {
+         "mean": 0.22244086687491968,
+         "se": 0.0007381495947126602,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.22308813507313807,
+         "43": 0.2209681560237157,
+         "44": 0.2232663095279053
+        },
+        "mae_without": {
+         "mean": 0.22140261964837393,
+         "se": 0.00041388910297559574,
+         "n_seeds": 3
+        }
+       },
+       "3": {
+        "mae": {
+         "mean": 0.22424722503741287,
+         "se": 0.0021435776437764387,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.2250692585263058,
+         "43": 0.22019231325440555,
+         "44": 0.22748010333152724
+        },
+        "mae_without": {
+         "mean": 0.22096285385265815,
+         "se": 0.0009940123331296485,
+         "n_seeds": 3
+        }
+       }
+      },
+      "block/0.1": {
+       "1": {
+        "mae": {
+         "mean": 0.3707607153245001,
+         "se": 0.001219887475541868,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.3704200625276703,
+         "43": 0.36883883162042513,
+         "44": 0.3730232518254049
+        },
+        "mae_without": {
+         "mean": 0.3480248180771685,
+         "se": 0.0003398388781361981,
+         "n_seeds": 3
+        }
+       },
+       "2": {
+        "mae": {
+         "mean": 0.36815833905691814,
+         "se": 9.790816074221964e-05,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.368236368228655,
+         "43": 0.3682748609943756,
+         "44": 0.3679637879477238
+        },
+        "mae_without": {
+         "mean": 0.34696816705014566,
+         "se": 0.00023945365306243699,
+         "n_seeds": 3
+        }
+       },
+       "3": {
+        "mae": {
+         "mean": 0.36956749405065414,
+         "se": 0.0014153070279327008,
+         "n_seeds": 3
+        },
+        "per_seed": {
+         "42": 0.36979590031289467,
+         "43": 0.36700990088016766,
+         "44": 0.3718966809589001
+        },
+        "mae_without": {
+         "mean": 0.3462450487536695,
+         "se": 0.00032532531899263234,
+         "n_seeds": 3
+        }
+       }
+      }
+     }
+    }
+   },
+   "contrasts": [
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 1,
+     "against": 2,
+     "delta": {
+      "mean": 0.0009346435271392987,
+      "se": 0.0004032673500758001,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0008004759464663931,
+       0.0026697630007449904
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.001042271334531636,
+       "43": 0.001573062140895476,
+       "44": 0.00018859710599078428
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: encoder layers 1 is worse than encoder layers 2, by 2.3 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.0008.",
+     "delta_without": {
+      "mean": 0.00014764004566258002,
+      "se": 0.0008688973687457848,
+      "n_seeds": 3,
+      "ci95": [
+       -0.003590923824663577,
+       0.0038862039159887375
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.001362494630983646,
+       "43": 0.0016474005127528335,
+       "44": 0.0001580142552185526
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "random/0.1",
+     "value": 3,
+     "against": 2,
+     "delta": {
+      "mean": 0.002071927508832727,
+      "se": 0.002599156800189852,
+      "n_seeds": 3,
+      "ci95": [
+       -0.009111342294974541,
+       0.013255197312639995
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.004922917159505241,
+       "43": -0.0031179718809384027,
+       "44": 0.004410837247931343
+      }
+     },
+     "se_separated": false,
+     "ci_excludes_0": false,
+     "verdict": "No significant effect: Δ ± SE crosses 0. The 95% CI includes 0; it allows a gain of at most 0.0091.",
+     "delta_without": {
+      "mean": 0.0007040256127681018,
+      "se": 0.0008701569157266439,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0030399576511538897,
+       0.004448008876690094
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0007401246071108425,
+       "43": -0.0008208556005933343,
+       "44": 0.002192807831786797
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "block/0.1",
+     "value": 1,
+     "against": 2,
+     "delta": {
+      "mean": -0.0005693966429613692,
+      "se": 0.0011565813769226945,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0055457649741219315,
+       0.004406971688199194
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.000776376096516096,
+       "43": 0.0015293151450632703,
+       "44": -0.0024611289774312817
+      }
+     },
+     "se_separated": false,
+     "ci_excludes_0": false,
+     "verdict": "No significant effect: Δ ± SE crosses 0. The 95% CI includes 0; it allows a gain of at most 0.0055.",
+     "delta_without": {
+      "mean": -0.0009865222690279563,
+      "se": 0.0012342921838062084,
+      "n_seeds": 3,
+      "ci95": [
+       -0.00629725323655829,
+       0.004324208698502378
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.0019214584217122077,
+       "43": 0.0014595443966743948,
+       "44": -0.002497652782046056
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "random",
+     "variant": "ext1+2",
+     "holdout": "block/0.1",
+     "value": 3,
+     "against": 2,
+     "delta": {
+      "mean": 0.0011254515729448762,
+      "se": 0.0007704805739862299,
+      "n_seeds": 3,
+      "ci95": [
+       -0.002189658980158698,
+       0.004440562126048451
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0025379232127724083,
+       "43": 0.0009527078754496543,
+       "44": -0.0001142763693874338
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: encoder layers 3 is worse than encoder layers 2, by 1.5 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.0022.",
+     "delta_without": {
+      "mean": 0.00020090007966731363,
+      "se": 0.0007559054465092102,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0030514987574718796,
+       0.0034532989168065066
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0009275517900533825,
+       "43": 0.0009856866323122992,
+       "44": -0.0013105381833637408
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "block-aware",
+     "variant": "ext1",
+     "holdout": "random/0.1",
+     "value": 1,
+     "against": 2,
+     "delta": {
+      "mean": 0.0016259917637425532,
+      "se": 0.0007443183605914574,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0015765518634113628,
+       0.004828535390896469
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0027257381814408677,
+       "43": 0.0002072412169966953,
+       "44": 0.0019449958927900968
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: encoder layers 1 is worse than encoder layers 2, by 2.2 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.0016.",
+     "delta_without": {
+      "mean": 4.389255282163015e-05,
+      "se": 0.00027800796031161146,
+      "n_seeds": 3,
+      "ci95": [
+       -0.001152279231637006,
+       0.0012400643372802661
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.00012164506596587521,
+       "43": 0.0004818089010733273,
+       "44": -0.0004717763085743121
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "block-aware",
+     "variant": "ext1",
+     "holdout": "random/0.1",
+     "value": 3,
+     "against": 2,
+     "delta": {
+      "mean": 0.001806358162493175,
+      "se": 0.0014430321621044782,
+      "n_seeds": 3,
+      "ci95": [
+       -0.004402508498882144,
+       0.008015224823868494
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.001981123453167727,
+       "43": -0.0007758427693101422,
+       "44": 0.00421379380362194
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: encoder layers 3 is worse than encoder layers 2, by 1.3 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.0044.",
+     "delta_without": {
+      "mean": -0.0004397657957157612,
+      "se": 0.000695706604993678,
+      "n_seeds": 3,
+      "ci95": [
+       -0.003433149906811625,
+       0.002553618315380103
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.00044807465105303756,
+       "43": -0.00164058907028386,
+       "44": 0.000769366334189614
+      }
+     },
+     "se_separated_without": false,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "block-aware",
+     "variant": "ext1",
+     "holdout": "block/0.1",
+     "value": 1,
+     "against": 2,
+     "delta": {
+      "mean": 0.002602376267581974,
+      "se": 0.0013145133240060787,
+      "n_seeds": 3,
+      "ci95": [
+       -0.003053518429492753,
+       0.0082582709646567
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.002183694299015271,
+       "43": 0.0005639706260495148,
+       "44": 0.005059463877681136
+      }
+     },
+     "se_separated": true,
+     "ci_excludes_0": false,
+     "verdict": "SE-separated: encoder layers 1 is worse than encoder layers 2, by 2.0 SE. The 95% CI includes 0, so this is not established at 95%; it allows a gain of at most 0.0031.",
+     "delta_without": {
+      "mean": 0.0010566510270227925,
+      "se": 0.0002922257960676224,
+      "n_seeds": 3,
+      "ci95": [
+       -0.00020069517110495147,
+       0.002313997225150536
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0015988596997675852,
+       "43": 0.0005966153167012433,
+       "44": 0.0009744780645995488
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": false
+    },
+    {
+     "regime": "block-aware",
+     "variant": "ext1",
+     "holdout": "block/0.1",
+     "value": 3,
+     "against": 2,
+     "delta": {
+      "mean": 0.001409154993736006,
+      "se": 0.0015023735920511535,
+      "n_seeds": 3,
+      "ci95": [
+       -0.005055037249223666,
+       0.007873347236695678
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": 0.0015595320842396454,
+       "43": -0.001264960114207958,
+       "44": 0.0039328930111763305
+      }
+     },
+     "se_separated": false,
+     "ci_excludes_0": false,
+     "verdict": "No significant effect: Δ ± SE crosses 0. The 95% CI includes 0; it allows a gain of at most 0.0051.",
+     "delta_without": {
+      "mean": -0.0007231182964761625,
+      "se": 0.0005302141087494104,
+      "n_seeds": 3,
+      "ci95": [
+       -0.0030044456221291396,
+       0.0015582090291768142
+      ],
+      "t": 4.302653,
+      "per_seed": {
+       "42": -0.00048565371143910463,
+       "43": -0.0017368863041986593,
+       "44": 5.31851262092764e-05
+      }
+     },
+     "se_separated_without": true,
+     "ci_excludes_0_without": false
+    }
+   ]
+  }
+ },
+ "runs": {
+  "d_model": {
+   "64": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "manifest": "results/sweep_manifest.json"
+      }
+     }
+    }
+   },
+   "128": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/qa5x8lc9",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 128,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 3002.4,
+        "validation": 351.0,
+        "scoring": {
+         "random/0.1": 2593.7
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_128/ext1+2_random_seed42/model.pt",
+        "sha256": "608a25b82389940e7091b5d94a9a837e0cfbfed3112fbbe300425b3913ebf901"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.13862326741218567,
+        "time_encoder_gate": 0.058989252895116806
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/n6pipzl5",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 128,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2007.6,
+        "validation": 280.1,
+        "scoring": {
+         "random/0.1": 2593.9
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_128/ext1+2_random_seed43/model.pt",
+        "sha256": "830275e9488080556df5358b27e588ff3b18075529d70c17f8aa1a6208aeb200"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.12420212477445602,
+        "time_encoder_gate": 0.03847081586718559
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/7y04022a",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 128,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2009.7,
+        "validation": 280.5,
+        "scoring": {
+         "random/0.1": 2591.5
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_128/ext1+2_random_seed44/model.pt",
+        "sha256": "06673f781a297f9b79e91907ad3ab2731aa85a6070744c5dfeea2a045518db8e"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.20905116200447083,
+        "time_encoder_gate": -0.07196585088968277
+       }
+      }
+     }
+    }
+   },
+   "256": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/5i3r031h",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 256,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2986.9,
+        "validation": 513.8,
+        "scoring": {
+         "random/0.1": 4410.3
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_256/ext1+2_random_seed42/model.pt",
+        "sha256": "71bbd111dc2c9a36f2e3d95c6adc5aabd5e15054df46f1d22f663210e9799520"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.00012673938181251287,
+        "time_encoder_gate": -0.0765300914645195
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/p4824ctg",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 256,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2982.8,
+        "validation": 513.4,
+        "scoring": {
+         "random/0.1": 4412.5
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_256/ext1+2_random_seed43/model.pt",
+        "sha256": "c4e66c2ec3bf6d814601bf319091ca682a336c8301cba1fb0f591b37b2a1525d"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.00025417489814572036,
+        "time_encoder_gate": -0.07574690133333206
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/wnrk0wf9",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 256,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study d_model --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2981.4,
+        "validation": 513.6,
+        "scoring": {
+         "random/0.1": 4411.2
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/d_model_256/ext1+2_random_seed44/model.pt",
+        "sha256": "81f9f99f63a381c4ab381cfbe66d67cb48a09ed95685dc3d0db520b48869e454"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.0004202297714073211,
+        "time_encoder_gate": -0.09082583338022232
+       }
+      }
+     }
+    }
+   }
+  },
+  "steps": {
+   "50": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "manifest": "results/sweep_manifest.json"
+      }
+     }
+    }
+   },
+   "100": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/hdgf3u8c",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 100,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2637.9,
+        "validation": 330.6,
+        "scoring": {
+         "random/0.1": 3607.1
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_100/ext1+2_random_seed42/model.pt",
+        "sha256": "672a6171cd3fe1b8192253c5527804b531ece2955cca33793ee6aa54499a1274"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.19376534223556519,
+        "time_encoder_gate": -0.05292438343167305
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/6nuff0to",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 100,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2671.0,
+        "validation": 330.8,
+        "scoring": {
+         "random/0.1": 3606.7
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_100/ext1+2_random_seed43/model.pt",
+        "sha256": "3b47ac188458aeb6ed1d541355a5e74ad0196474c247e290e5a595dd4f284b5c"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.1535005420446396,
+        "time_encoder_gate": -0.04203371703624725
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/fskqug8b",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 100,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2149.7,
+        "validation": 331.1,
+        "scoring": {
+         "random/0.1": 3621.3
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_100/ext1+2_random_seed44/model.pt",
+        "sha256": "c45961616c7060e91f1cc6930cae71cf75ff80335bfade7e6b5fbc646aa064a8"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.1760062724351883,
+        "time_encoder_gate": -0.0418766550719738
+       }
+      }
+     }
+    }
+   },
+   "200": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/99khy8mt",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 200,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2620.2,
+        "validation": 661.6,
+        "scoring": {
+         "random/0.1": 7236.9
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_200/ext1+2_random_seed42/model.pt",
+        "sha256": "1788fe4e80efc4579f164574ef0a77c27234b9dc97e218359142e0370dffc374"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.14749789237976074,
+        "time_encoder_gate": -0.05737809091806412
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/jm5hute1",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 200,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2655.8,
+        "validation": 661.3,
+        "scoring": {
+         "random/0.1": 7235.2
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_200/ext1+2_random_seed43/model.pt",
+        "sha256": "73b37be53cf7229751567616f346a62a990ece88d9227c7831ba8dc361797439"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.15704333782196045,
+        "time_encoder_gate": -0.03667367622256279
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/5j3zla09",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 2,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 200,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study steps --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2671.9,
+        "validation": 661.2,
+        "scoring": {
+         "random/0.1": 7233.0
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/steps_200/ext1+2_random_seed44/model.pt",
+        "sha256": "c666f5236d8704643eaf7f2505d565e0eee340397b79ac931857ee8bba1ae947"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.2036340981721878,
+        "time_encoder_gate": -0.04765305295586586
+       }
+      }
+     }
+    }
+   }
+  },
+  "encoder_layers": {
+   "1": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/yvfbm2hu",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2509.2,
+        "validation": 166.0,
+        "scoring": {
+         "block/0.1": 1815.1,
+         "random/0.1": 1819.0
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1+2_random_seed42/model.pt",
+        "sha256": "703bd19ef2aab6d71a77c80d355c2cb7b49b42a66cbb82d56945311377419944"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.15026281774044037,
+        "time_encoder_gate": -0.03932703658938408
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/z2f8709h",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2625.5,
+        "validation": 166.4,
+        "scoring": {
+         "block/0.1": 1814.0,
+         "random/0.1": 1814.2
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1+2_random_seed43/model.pt",
+        "sha256": "2990409d90f9615e6586b32f411f99cb67863a1888c72a4bbc78f5254f7ddb0f"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.1795247197151184,
+        "time_encoder_gate": -0.04208589345216751
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/3fujdb84",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2515.1,
+        "validation": 166.0,
+        "scoring": {
+         "block/0.1": 1813.7,
+         "random/0.1": 1813.7
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1+2_random_seed44/model.pt",
+        "sha256": "8cd1dee68b77f28e29871c276936f395fbca86e2398d6e88dc95f3001691f3bd"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.20422683656215668,
+        "time_encoder_gate": -0.04592110216617584
+       }
+      }
+     }
+    },
+    "block-aware": {
+     "ext1": {
+      "42": {
+       "run": "ext1_block-aware_seed42",
+       "wandb_run": "DATA612/msml612-csdi/yg1mmtri",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2017.5,
+        "validation": 165.2,
+        "scoring": {
+         "block/0.1": 1810.4,
+         "random/0.1": 1810.5
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1_block-aware_seed42/model.pt",
+        "sha256": "7be05219648925c130e89b7478b10daa86d7e7eedfdda9911d3d7846d35f4793"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.14396098256111145
+       }
+      },
+      "43": {
+       "run": "ext1_block-aware_seed43",
+       "wandb_run": "DATA612/msml612-csdi/d5h5dju1",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2454.9,
+        "validation": 165.3,
+        "scoring": {
+         "block/0.1": 1810.2,
+         "random/0.1": 1810.1
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1_block-aware_seed43/model.pt",
+        "sha256": "cec64359bc4bf9b1180732eedc720dac840a3a56afb1424c1ed2b6e899264457"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.1508648693561554
+       }
+      },
+      "44": {
+       "run": "ext1_block-aware_seed44",
+       "wandb_run": "DATA612/msml612-csdi/a2lfm9fz",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 1,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2438.5,
+        "validation": 165.2,
+        "scoring": {
+         "block/0.1": 1810.5,
+         "random/0.1": 1811.1
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_1/ext1_block-aware_seed44/model.pt",
+        "sha256": "313a296c6c7e39fcd5872b6b837f1605b53d4203482ffec257d65ec73e5243a1"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.20084364712238312
+       }
+      }
+     }
+    }
+   },
+   "2": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "manifest": "results/sweep_manifest.json"
+      }
+     }
+    },
+    "block-aware": {
+     "ext1": {
+      "42": {
+       "run": "ext1_block-aware_seed42",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "43": {
+       "run": "ext1_block-aware_seed43",
+       "manifest": "results/sweep_manifest.json"
+      },
+      "44": {
+       "run": "ext1_block-aware_seed44",
+       "manifest": "results/sweep_manifest.json"
+      }
+     }
+    }
+   },
+   "3": {
+    "random": {
+     "ext1+2": {
+      "42": {
+       "run": "ext1+2_random_seed42",
+       "wandb_run": "DATA612/msml612-csdi/mo17ulzu",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2772.6,
+        "validation": 166.0,
+        "scoring": {
+         "block/0.1": 1814.4,
+         "random/0.1": 1815.7
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1+2_random_seed42/model.pt",
+        "sha256": "739f7585a73f3b1bf5249a444e81e998ed734ef176ca1d319b0f0a688738c998"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.12218458205461502,
+        "time_encoder_gate": -0.04696310684084892
+       }
+      },
+      "43": {
+       "run": "ext1+2_random_seed43",
+       "wandb_run": "DATA612/msml612-csdi/7bqamnf9",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2821.8,
+        "validation": 166.2,
+        "scoring": {
+         "block/0.1": 1813.9,
+         "random/0.1": 1814.9
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1+2_random_seed43/model.pt",
+        "sha256": "305f90e5b2ee62b43931944e62018830792f05db012ad9b89418a6d66fe093b8"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.18070146441459656,
+        "time_encoder_gate": -0.04216073453426361
+       }
+      },
+      "44": {
+       "run": "ext1+2_random_seed44",
+       "wandb_run": "DATA612/msml612-csdi/7rhdo0sw",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": true,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "random"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2878.7,
+        "validation": 166.0,
+        "scoring": {
+         "block/0.1": 1814.6,
+         "random/0.1": 1815.0
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1+2_random_seed44/model.pt",
+        "sha256": "f2efcb4cba8c36a421adb648aa226de3d4cdb4bb4dbdfe0932ab45052dce43be"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.20399564504623413,
+        "time_encoder_gate": -0.04665503278374672
+       }
+      }
+     }
+    },
+    "block-aware": {
+     "ext1": {
+      "42": {
+       "run": "ext1_block-aware_seed42",
+       "wandb_run": "DATA612/msml612-csdi/ye2cuca5",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2725.8,
+        "validation": 165.5,
+        "scoring": {
+         "block/0.1": 1812.5,
+         "random/0.1": 1812.4
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1_block-aware_seed42/model.pt",
+        "sha256": "231a37617bc94a2aa1e2264c7598472988c6674210ae9461ad0d290752b3bf37"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.13387687504291534
+       }
+      },
+      "43": {
+       "run": "ext1_block-aware_seed43",
+       "wandb_run": "DATA612/msml612-csdi/ct9v3dd4",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2754.9,
+        "validation": 165.9,
+        "scoring": {
+         "block/0.1": 1812.7,
+         "random/0.1": 1819.3
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1_block-aware_seed43/model.pt",
+        "sha256": "c6886412f36c9e43bcb48b73b9fb2bbf52fb1c7f317b184c114b483138269508"
+       },
+       "gates": {
+        "mask_encoder_gate": 0.18976835906505585
+       }
+      },
+      "44": {
+       "run": "ext1_block-aware_seed44",
+       "wandb_run": "DATA612/msml612-csdi/1noieb5b",
+       "config": {
+        "protocol": {
+         "eval_masker_seed": 2012,
+         "block_eval_masker_seed": 8080,
+         "block_window_hours": 3,
+         "offgrid_block_eval_masker_seed": 9090,
+         "offgrid_block_offset_hours": 1,
+         "eval_holdout_fraction": 0.1,
+         "robustness_fractions": [
+          0.5,
+          0.9
+         ],
+         "eval_n_samples": 100,
+         "eval_sampling_seed": 2021,
+         "eval_batch_size": 16,
+         "run_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+         ],
+         "paired_gpu": "NVIDIA A100-SXM4-80GB",
+         "tf32": true,
+         "gate_mae_at_10pct": 0.24,
+         "gate_min_seeds": 3
+        },
+        "data": {
+         "n_timesteps": 48,
+         "n_features": 35,
+         "normalization": "zscore_train_only",
+         "split_seed": 612
+        },
+        "model": {
+         "n_heads": 8,
+         "d_model_sweep": [
+          64,
+          128,
+          256
+         ],
+         "timeemb": 128,
+         "featureemb": 16,
+         "is_unconditional": 0,
+         "use_mask_embedding": true,
+         "use_time_encoding": false,
+         "mask_embedding_blind": false,
+         "mask_encoder_layers": 3,
+         "time_encoding_dk": 16
+        },
+        "diffusion": {
+         "layers": 4,
+         "channels": 64,
+         "diffusion_embedding_dim": 128,
+         "schedule": "quad",
+         "beta_start": 0.0001,
+         "beta_end": 0.5,
+         "num_steps": 50,
+         "is_linear": false
+        },
+        "train": {
+         "epochs": 200,
+         "batch_size": 16,
+         "lr": 0.001,
+         "weight_decay": 1e-06,
+         "lr_milestones": [
+          0.75,
+          0.9
+         ],
+         "lr_gamma": 0.1,
+         "clip_grad_norm": null,
+         "regime": "block-aware"
+        },
+        "validation": {
+         "every_n_epochs": 50,
+         "n_samples": 5,
+         "batch_size": 64
+        }
+       },
+       "rerun": "git checkout aec24a145f5d8a566d6d1e7b5b26775c262ff95c && uv run python -m diffusion.ablation --study encoder_layers --tag rerun --out <another folder>   (trains the study's cells, this one among them)",
+       "gpu": {
+        "train": "NVIDIA A100-SXM4-80GB",
+        "scoring": {
+         "block/0.1": "NVIDIA A100-SXM4-80GB",
+         "random/0.1": "NVIDIA A100-SXM4-80GB"
+        }
+       },
+       "seconds": {
+        "train": 2672.2,
+        "validation": 166.8,
+        "scoring": {
+         "block/0.1": 1981.5,
+         "random/0.1": 1848.6
+        }
+       },
+       "weights": {
+        "path": "outputs/ablation/encoder_layers_3/ext1_block-aware_seed44/model.pt",
+        "sha256": "8888ecb492ae4c0701ec842d95e70206acdc95e894644c91de2c970060967e81"
+       },
+       "gates": {
+        "mask_encoder_gate": -0.14599192142486572
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
