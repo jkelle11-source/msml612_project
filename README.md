@@ -50,6 +50,7 @@ diffusion/     # training data feed, loop and random streams around the
                #   The ablation's driver (ablation.py).                     [M8-1]
                #   The ablation's table (ablation_table.py).                [M8-1]
                #   Per-variable analysis and figures (per_variable*.py).    [M9-2]
+               #   The final results table (final_table.py).                [M9-1]
 eval/          # EvalMasker / TrainMasker + masked, standardized metrics;
                #   EvalSampler (frozen-noise evaluation pass).              [M1-3]
                #   Mean and forward-fill baselines.                         [M2-3]
@@ -64,6 +65,7 @@ results/       # recorded results (baselines.json).                         [M2-
                #   The headline table (headline.json, headline.md).         [M7-2]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
                #   Per-variable table, figures and read (per_variable*).    [M9-2]
+               #   The final results table (final.json, final.md).          [M9-1]
 configs/       # frozen protocol config (config.yaml).
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
 Milestones/    # per-milestone GitHub issue breakdown (M00-M10).
@@ -2084,6 +2086,39 @@ the density check's input and the markdown's bold; the committed record against 
 post-hoc cut leaving out exactly the patients with a bad value, refusing a missing median or another
 scoring's, and giving no Δ (not NaN) where every held-out value was left out; and the figures, where
 matplotlib is installed.
+
+## The final results table (M9-1)
+
+The table the report and slides cite: [`results/final.md`](results/final.md) (generated, with
+`results/final.json`). It is M7-2's headline table with each variant's best config from the ablation,
+and a one-paragraph summary of every verdict.
+
+```text
+uv run python -m diffusion.final_table      # results/final.json and results/final.md
+```
+
+It reads `results/headline.json` and `results/ablation.json`, so it needs no run folders, but it first
+checks both against the sweep's store. The headline record must be the one `diffusion.headline` rebuilds
+from `results/sweep.json`. Each ablation study's sweep value must be the sweep's own runs, with the same
+read without the bad-value patients as the headline's. `final.json` records the SHA-256 of all three files.
+
+- **The paired table stays at the sweep's config** (d_model 64, T 50, 2 encoder layers). That is the only
+  config all four variants were trained at, so every Δ and verdict is M7-2's.
+- **Best config.** A study's value replaces the sweep's only if it is SE-separated better on every
+  holdout it was scored on; of those, the one with the largest gain. Two settings that each beat the
+  sweep's alone were never trained together, so they are refused rather than combined. A variant the
+  ablation didn't train keeps the sweep's config.
+- **The result:** only Ext 1+2 moves, to d_model 128 (−0.0048 ± 0.0010 against 64, 95% CI excludes 0).
+  It is a row of its own, from the ablation's runs at seeds 42–44, paired only with Ext 1+2 at 64 on the
+  same seeds. It was scored on the random holdout alone, so its block column reads "not scored".
+- **Without the bad-value patients:** post-hoc for the sweep's contrasts (M7-2), planned for the
+  best-config row (M8-1), as PROJECT_PLAN §3.5 says.
+- **Inference time** comes from M8-2 and is added when it lands.
+
+Tests (`tests/test_final_table.py`): the committed record and table against their sources; Ext 1+2
+moving to d_model 128 and no other cell moving (Ext 1 block-aware's depths are SE-separated, but worse);
+the largest gain winning; a value better on one holdout but not the other staying put; two moved
+settings refused; and a headline or ablation record that is not of the store refused.
 
 ---
 
