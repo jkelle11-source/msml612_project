@@ -1860,6 +1860,11 @@ without the 12 test patients with a known bad value, all three, since two imposs
 T 100's and T 200's MAE over all patients ([Caveat: the T table](#the-ablation-m8-1)). The figure's two
 panels share the time axis, from 0, and have one MAE axis each.
 
+**The result** ([`results/latency_interpretation.md`](results/latency_interpretation.md)): on RunPod's
+A100, a patient takes about 2.3 s at 100 draws. The extensions add 0.3% to that (43% to training).
+d_model 128 lowers Ext 1+2's MAE by 0.0048 (95% CI excludes 0) for 1.43 times the time; 256 costs 2.44
+times and does no better; T 100 and 200 cost 2 and 4 times and do worse.
+
 Tests (`tests/test_latency.py`): each setting's config changes only its variant, d_model and T; every
 round runs every setting once in a seeded order; the clock is read only once the device has finished; a
 summary worked out by hand; too many CPU threads refused before anything runs; a quick CPU run (one draw,
