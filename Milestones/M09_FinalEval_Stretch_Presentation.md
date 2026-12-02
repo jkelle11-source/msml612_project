@@ -58,9 +58,9 @@
 - A short written interpretation for the report/slides.
 
 **Definition of Done**
-- [ ] Per-variable MAE computed for all 35 variables.
-- [ ] Top/bottom improvers listed; the high-autocorrelation hypothesis addressed with evidence.
-- [ ] Interpretation committed for reuse in `M10-2`.
+- [x] Per-variable MAE computed for all 35 variables.
+- [x] Top/bottom improvers listed; the high-autocorrelation hypothesis addressed with evidence.
+- [x] Interpretation committed for reuse in `M10-2`.
 
 ---
 
