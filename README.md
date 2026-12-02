@@ -50,6 +50,7 @@ diffusion/     # training data feed, loop and random streams around the
                #   The ablation's driver (ablation.py).                     [M8-1]
                #   The ablation's table (ablation_table.py).                [M8-1]
                #   Per-variable analysis and figures (per_variable*.py).    [M9-2]
+               #   Inference latency and its figure (latency*.py).          [M8-2]
 eval/          # EvalMasker / TrainMasker + masked, standardized metrics;
                #   EvalSampler (frozen-noise evaluation pass).              [M1-3]
                #   Mean and forward-fill baselines.                         [M2-3]
@@ -64,6 +65,7 @@ results/       # recorded results (baselines.json).                         [M2-
                #   The headline table (headline.json, headline.md).         [M7-2]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
                #   Per-variable table, figures and read (per_variable*).    [M9-2]
+               #   Inference latency, its table and figure (latency*).      [M8-2]
 configs/       # frozen protocol config (config.yaml).
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
 Milestones/    # per-milestone GitHub issue breakdown (M00-M10).
@@ -1818,6 +1820,59 @@ Thirteen deliberately broken versions of `diffusion/ablation_table.py` each fail
 review of #65, and the breaks it added (each cell read in the random regime, the manifest read in the
 random regime, the second read's label dropped or inverted, the steps near pure noise not counted)
 each fail one too.
+
+## Inference latency (M8-2)
+
+How long each setting takes to impute a patient, against its test MAE: the runtime result PROJECT_PLAN
+§7 leads with. `diffusion/latency.py` times one batch of the frozen scoring pass (`EvalSampler`: 16
+test patients, 100 draws of T denoising steps each, deterministic kernels, `protocol.tf32`) for 8
+settings: the four variants at the sweep's setting (d_model 64, T 50), and Ext 1+2 at d_model 128 and
+256 and at T 100 and 200, M8-1's studies. Encoder depth is left out: the encoders run once per batch,
+not once per step, and depths 1 and 3 scored in the same time.
+
+```text
+uv run python -m diffusion.latency measure       # on the GPU, about 1.5 h on an A100: results/latency.json
+uv run python -m diffusion.latency table         # results/latency.md, joined with the MAE records
+uv run --group plots python -m diffusion.latency_plot    # results/latency.png and .pdf
+```
+
+**The protocol.** All 8 settings are timed in one session on one machine: the same GPU model ran the
+same pass at different speeds on two machines (d_model 64: 2,343 s on Colab's G4, about 1,815 s on
+RunPod), so recorded pass times from different sessions are not compared. The device is synchronized
+before each clock reading, so the clock stops when the GPU has finished, not when the work was queued.
+One untrained warm-up round comes first, its seconds kept apart, then 10 timed rounds, each running
+every setting once in an order shuffled per round (`--order-seed`), so a slow drift falls on every
+setting alike. Each setting's median batch is reported, with its interquartile range, as seconds per
+patient (the batch's seconds over its 16 patients). torch's CPU threads are capped (`--max-threads`,
+16): on RunPod set `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 6, as M8-1 did.
+The record is written after every round, `complete` false until the last.
+
+**Untrained weights.** Each model is built from its config at seed 42 and never trained. How long a
+pass takes depends on the model's shape, the operations it runs and their sizes, not on its weights'
+values, so no run folder is needed. The table checks it: it sets each measured time beside the
+ablation's recorded scoring passes of the trained models on RunPod's A100, which should agree to within
+a few percent when measured on the same kind of machine.
+
+**MAE.** Test MAE at 10% on the random holdout, mean ± SE over seeds 42–44 for every point (the
+ablation's seeds, so Ext 1+2 at d_model 64 has one value, the sweep's runs at those seeds): the
+variants from `results/sweep.json`, d_model from `results/ablation.json`. The T points use the MAE
+without the 12 test patients with a known bad value, all three, since two impossible pH readings blow up
+T 100's and T 200's MAE over all patients ([Caveat: the T table](#the-ablation-m8-1)). The figure's two
+panels share the time axis, from 0, and have one MAE axis each.
+
+**The result** ([`results/latency_interpretation.md`](results/latency_interpretation.md)): on RunPod's
+A100, a patient takes about 2.3 s at 100 draws. The extensions add 0.3% to that (43% to training).
+d_model 128 lowers Ext 1+2's MAE by 0.0048 (95% CI excludes 0) for 1.43 times the time; 256 costs 2.44
+times and does no better; T 100 and 200 cost 2 and 4 times and do worse.
+
+Tests (`tests/test_latency.py`): each setting's config changes only its variant, d_model and T; every
+round runs every setting once in a seeded order; the clock is read only once the device has finished; a
+summary worked out by hand; too many CPU threads refused before anything runs; a quick CPU run (one draw,
+two patients) written after each round, with Ext 1's and Ext 2's encoders adding their 106,305 and 1,121
+weights and twice the steps taking about twice the time; each row's MAE and read against the records
+(base recomputed with numpy, Ext 1+2 at d_model 64 the same from the sweep's and the ablation's records);
+the cross-check and × base; an unfinished record refused; the table and the figure; and measuring
+refused off the GPU and over an existing record. Fourteen deliberately broken versions each fail a test.
 
 ## The conformal gate (M8-3)
 
