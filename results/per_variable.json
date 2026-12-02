@@ -85,7 +85,12 @@
    "of": 35,
    "ci_excludes_0": 4,
    "negative": 21,
-   "sign_test_p": 0.03515625
+   "split_test": {
+    "note": "exploratory: chosen after the rankings were seen",
+    "p": 0.0625,
+    "patterns": 32,
+    "smallest_p": 0.0625
+   }
   },
   "ext2": {
    "gains": 2,
@@ -94,7 +99,12 @@
    "of": 35,
    "ci_excludes_0": 2,
    "negative": 15,
-   "sign_test_p": 0.03857421875
+   "split_test": {
+    "note": "exploratory: chosen after the rankings were seen",
+    "p": 0.125,
+    "patterns": 32,
+    "smallest_p": 0.0625
+   }
   },
   "ext2_beside_ext1": {
    "gains": 3,
@@ -103,7 +113,12 @@
    "of": 35,
    "ci_excludes_0": 1,
    "negative": 21,
-   "sign_test_p": 0.7265625
+   "split_test": {
+    "note": "exploratory: chosen after the rankings were seen",
+    "p": 0.8125,
+    "patterns": 32,
+    "smallest_p": 0.0625
+   }
   }
  },
  "hypothesis": {
@@ -192,6 +207,20 @@
    "ext2_beside_ext1": {
     "rho": 0.06363636363636364,
     "p": 0.8600413995860041,
+    "n": 11,
+    "permutations": 100000
+   }
+  },
+  "spearman_within": {
+   "ext2": {
+    "rho": 0.21818181818181823,
+    "p": 0.5199448005519944,
+    "n": 11,
+    "permutations": 100000
+   },
+   "ext2_beside_ext1": {
+    "rho": -0.045454545454545456,
+    "p": 0.9034009659903401,
     "n": 11,
     "permutations": 100000
    }
@@ -340,6 +369,7 @@
    "held_out": 2134,
    "autocorrelation": {
     "lag1": 0.7096819741635874,
+    "lag1_within": 0.399141736341527,
     "pairs": 66815,
     "observed": 0.5293154761904761,
     "median_gap_hours": 1.0
@@ -464,6 +494,7 @@
    "held_out": 3490,
    "autocorrelation": {
     "lag1": 0.8907991528162919,
+    "lag1_within": 0.6704966674930041,
     "pairs": 112847,
     "observed": 0.8989360119047619,
     "median_gap_hours": 1.0
@@ -588,6 +619,7 @@
    "held_out": 269,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 60,
     "observed": 0.07073660714285715,
     "median_gap_hours": 10.0
@@ -712,6 +744,7 @@
    "held_out": 134,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 713,
     "observed": 0.041324404761904764,
     "median_gap_hours": 4.0
@@ -836,6 +869,7 @@
    "held_out": 1467,
    "autocorrelation": {
     "lag1": 0.6445289429399809,
+    "lag1_within": 0.24388855047659047,
     "pairs": 49299,
     "observed": 0.42780505952380954,
     "median_gap_hours": 1.0
@@ -960,6 +994,7 @@
    "held_out": 440,
    "autocorrelation": {
     "lag1": 0.6955509180780672,
+    "lag1_within": 0.530618403449824,
     "pairs": 3128,
     "observed": 0.11590029761904762,
     "median_gap_hours": 3.0
@@ -1086,6 +1121,7 @@
    "held_out": 239,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 198,
     "observed": 0.06703125,
     "median_gap_hours": 11.0
@@ -1210,6 +1246,7 @@
    "held_out": 445,
    "autocorrelation": {
     "lag1": 0.7398322464029253,
+    "lag1_within": 0.5231216117542259,
     "pairs": 3207,
     "observed": 0.12118303571428571,
     "median_gap_hours": 3.0
@@ -1336,6 +1373,7 @@
    "held_out": 45,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 6,
     "observed": 0.01224702380952381,
     "median_gap_hours": 12.0
@@ -1460,6 +1498,7 @@
    "held_out": 73,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 7,
     "observed": 0.01640625,
     "median_gap_hours": 11.0
@@ -1584,6 +1623,7 @@
    "held_out": 249,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 54,
     "observed": 0.06793154761904761,
     "median_gap_hours": 10.0
@@ -1708,6 +1748,7 @@
    "held_out": 172,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 806,
     "observed": 0.040595238095238094,
     "median_gap_hours": 3.0
@@ -1832,6 +1873,7 @@
    "held_out": 1463,
    "autocorrelation": {
     "lag1": 0.9359127166831789,
+    "lag1_within": 0.8735656616139563,
     "pairs": 21758,
     "observed": 0.3684970238095238,
     "median_gap_hours": 2.0
@@ -1958,6 +2000,7 @@
    "held_out": 66,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 7,
     "observed": 0.01642113095238095,
     "median_gap_hours": 11.0
@@ -2082,6 +2125,7 @@
    "held_out": 82,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 7,
     "observed": 0.016569940476190478,
     "median_gap_hours": 11.0
@@ -2206,6 +2250,7 @@
    "held_out": 250,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 53,
     "observed": 0.07101190476190476,
     "median_gap_hours": 11.0
@@ -2330,6 +2375,7 @@
    "held_out": 289,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 55,
     "observed": 0.07241815476190476,
     "median_gap_hours": 11.0
@@ -2454,6 +2500,7 @@
    "held_out": 884,
    "autocorrelation": {
     "lag1": 0.609113423643855,
+    "lag1_within": 0.24161384382202225,
     "pairs": 28820,
     "observed": 0.23667410714285714,
     "median_gap_hours": 1.0
@@ -2578,6 +2625,7 @@
    "held_out": 235,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 52,
     "observed": 0.07094494047619047,
     "median_gap_hours": 10.0
@@ -2702,6 +2750,7 @@
    "held_out": 313,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 344,
     "observed": 0.09457589285714285,
     "median_gap_hours": 7.0
@@ -2826,6 +2875,7 @@
    "held_out": 2130,
    "autocorrelation": {
     "lag1": 0.7099526993052615,
+    "lag1_within": 0.4099046465640455,
     "pairs": 66828,
     "observed": 0.5293824404761904,
     "median_gap_hours": 1.0
@@ -2950,6 +3000,7 @@
    "held_out": 624,
    "autocorrelation": {
     "lag1": 0.5890491784108333,
+    "lag1_within": 0.37272813011236994,
     "pairs": 4405,
     "observed": 0.15994791666666666,
     "median_gap_hours": 3.0
@@ -3074,6 +3125,7 @@
    "held_out": 271,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 83,
     "observed": 0.07540922619047619,
     "median_gap_hours": 9.0
@@ -3198,6 +3250,7 @@
    "held_out": 1247,
    "autocorrelation": {
     "lag1": 0.9315090269178584,
+    "lag1_within": 0.729299937217264,
     "pairs": 8749,
     "observed": 0.31686011904761907,
     "median_gap_hours": 3.0
@@ -3322,6 +3375,7 @@
    "held_out": 8,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 0,
     "observed": 0.0017038690476190476,
     "median_gap_hours": 18.0
@@ -3448,6 +3502,7 @@
    "held_out": 1533,
    "autocorrelation": {
     "lag1": 0.7504059190663583,
+    "lag1_within": 0.4122342023924168,
     "pairs": 49312,
     "observed": 0.4282886904761905,
     "median_gap_hours": 1.0
@@ -3572,6 +3627,7 @@
    "held_out": 30,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 13,
     "observed": 0.011421130952380952,
     "median_gap_hours": 8.0
@@ -3696,6 +3752,7 @@
    "held_out": 2178,
    "autocorrelation": {
     "lag1": 0.6242834245263599,
+    "lag1_within": 0.3432100315654785,
     "pairs": 66312,
     "observed": 0.526703869047619,
     "median_gap_hours": 1.0
@@ -3820,6 +3877,7 @@
    "held_out": 7,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 0,
     "observed": 0.0022842261904761907,
     "median_gap_hours": 8.0
@@ -3946,6 +4004,7 @@
    "held_out": 455,
    "autocorrelation": {
     "lag1": 0.6535946752916738,
+    "lag1_within": 0.35437980726214696,
     "pairs": 3126,
     "observed": 0.1159375,
     "median_gap_hours": 3.0
@@ -4072,6 +4131,7 @@
    "held_out": 293,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 293,
     "observed": 0.0731547619047619,
     "median_gap_hours": 10.0
@@ -4196,6 +4256,7 @@
    "held_out": 2598,
    "autocorrelation": {
     "lag1": 0.5747255748364347,
+    "lag1_within": 0.3104807278991172,
     "pairs": 71517,
     "observed": 0.6889806547619047,
     "median_gap_hours": 1.0
@@ -4320,6 +4381,7 @@
    "held_out": 1588,
    "autocorrelation": {
     "lag1": 0.700931849048873,
+    "lag1_within": 0.3477896808166693,
     "pairs": 48523,
     "observed": 0.42291666666666666,
     "median_gap_hours": 1.0
@@ -4444,6 +4506,7 @@
    "held_out": 274,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 58,
     "observed": 0.07275297619047619,
     "median_gap_hours": 11.0
@@ -4568,6 +4631,7 @@
    "held_out": 52,
    "autocorrelation": {
     "lag1": null,
+    "lag1_within": null,
     "pairs": 6,
     "observed": 0.015952380952380954,
     "median_gap_hours": 11.0

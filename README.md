@@ -46,10 +46,10 @@ diffusion/     # training data feed, loop and random streams around the
                #   The sweep's driver (sweep.py); resuming a run (run.py).  [M6-2]
                #   The sweep's run manifest (manifest.py).                  [M7-1]
                #   Trajectories and their figure (trajectories*.py).        [M7-3]
-               #   Per-variable analysis and its figures (per_variable*.py).[M9-2]
                #   The headline table: paired Δ ± SE, CI (headline.py).     [M7-2]
                #   The ablation's driver (ablation.py).                     [M8-1]
                #   The ablation's table (ablation_table.py).                [M8-1]
+               #   Per-variable analysis and figures (per_variable*.py).    [M9-2]
 eval/          # EvalMasker / TrainMasker + masked, standardized metrics;
                #   EvalSampler (frozen-noise evaluation pass).              [M1-3]
                #   Mean and forward-fill baselines.                         [M2-3]
@@ -61,9 +61,9 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Single-seed health runs (health_seed42.json).            [M5-3]
                #   The sweep's runs (sweep.json, sweep_manifest.json).      [M7-1]
                #   Trajectory figure and its read (trajectories/).          [M7-3]
-               #   Per-variable table, figures and read (per_variable*).    [M9-2]
                #   The headline table (headline.json, headline.md).         [M7-2]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
+               #   Per-variable table, figures and read (per_variable*).    [M9-2]
 configs/       # frozen protocol config (config.yaml).
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
 Milestones/    # per-milestone GitHub issue breakdown (M00-M10).
@@ -2040,34 +2040,50 @@ its SE, its 95% CI and the ±1 SE verdict are `diffusion.headline`'s.
 - **Untrusted variables:** pH, Temp, PaCO2 and PaO2 are flagged † everywhere ([Dataset](#dataset)) and
   left out of the hypothesis test.
 - **Chance:** the record counts how many variables separate against the about 13 of 35 that would by
-  chance, and nothing corrects for the 35 comparisons.
+  chance, and nothing corrects for the 35 comparisons. Whether the separated ones split unevenly
+  between gains and harms is tested by flipping the sign of whole seeds' Δs, over all 32 patterns
+  (exploratory, chosen after the rankings were seen). Every variable's Δ comes from the same 5 pairs of
+  runs, so the variables are not independent, and a binomial test over them would overstate the
+  evidence. Flipping every seed swaps gains and harms, so 5 seeds cannot give p below 2/32 = 0.0625.
 - **Autocorrelation:** the correlation of a variable's standardized values one hour apart, over the
   training split's pairs of consecutive hours both observed, with the known bad values left out. It is
   given only where there are at least 1,000 such pairs: the vitals and blood gases. A correlation over
   successive values at any gap would rank the slow labs highest (BUN, Creatinine ≈ 0.97), because their
-  variance is mostly between patients.
+  variance is mostly between patients. The hourly correlation still counts some of that (a patient whose
+  HR sits high all stay gives high pairs), so a within-patient version, with each patient's mean over its
+  observed values removed first, is kept beside it as a robustness check (HR 0.89 pooled, 0.67 within).
 - **The hypothesis** (PROJECT_PLAN §4.2) is checked on HR and SysABP, and by Spearman's ρ between
   autocorrelation and Ext 2's relative Δ over the 11 trusted variables that have one, with a
-  permutation p-value.
+  permutation p-value, for both versions of the autocorrelation.
 - **Post-hoc column:** with `--sweep-dir` holding every random-regime run's
   `median_test_random_0.1.npy`, each Δ is shown again without the 12 test patients whose record holds a
   known bad value. `--skip-post-hoc` leaves that column out.
 
 What it found:
 
-- **Ext 1+2 − base:** 12 variables separate as gains and 3 as harms. About 13 of 35 would separate by
-  chance, but an even split would be unlikely (exploratory sign test, p = 0.035).
-- **The top and bottom 5** are mostly sparse labs with few held-out values, the noisiest MAEs.
+- **Ext 1+2 − base:** 12 variables separate as gains and 3 as harms, against about 13 of 35 by chance.
+  The split leans toward gains, but not beyond what 5 seeds can show: the seed sign-flip test gives
+  p = 0.0625, the smallest 5 seeds can give (exploratory). Its 95% CI excludes 0 on 4 variables, all
+  gains (PaO2†, SysABP, NISysABP, Creatinine), against about 2 by chance.
+- **The top and bottom 5** are mostly sparse labs with few held-out values, the noisiest MAEs; half of
+  the ten do not separate.
 - **Ext 2 does not help more where autocorrelation is high.** It harms HR by 0.3%, does nothing to
-  SysABP, and ρ = +0.22 (p = 0.52), the wrong direction.
-- **84% of Ext 2's pooled harm is pH†.** Without the 12 patients (post-hoc), Ext 2's pH Δ falls from
+  SysABP, and ρ = +0.22 (p = 0.52), the wrong direction; the same with each patient's mean removed.
+- **84% of Ext 2's pooled harm is pH†**, and all of pH†'s comes from two held-out entries in records
+  with a visible impossible pH, 3 and 30 hours away: the same two the gate check found and that blow up
+  the ablation's T = 100 and 200 reads. Without the 12 patients (post-hoc), Ext 2's pH Δ falls from
   +0.1526 to +0.0010, and no other variable's Δ, for either contrast, moves by more than 0.0064.
 
-Tests (`tests/test_per_variable.py`): ranks, Spearman's ρ and the sign test by hand; autocorrelation
-only one hour apart and only with enough pairs, and Set A's values for HR, SysABP and the labs; on a
-fake store, every variable's contrasts, the rankings, the tally, the flags, the hypothesis's variables
-and the markdown; the post-hoc cut leaving out exactly the patients with a bad value, and refusing a
-missing median or another scoring's; and the figures, where matplotlib is installed.
+Tests (`tests/test_per_variable.py`): ranks, Spearman's ρ (two-sided) and the seed sign-flip test by
+hand; autocorrelation only one hour apart and only with enough pairs, the within-patient version
+removing each patient's level, and Set A's values for HR, SysABP, pH, Temp and the labs (pH's and
+Temp's only with the bad values left out); Set A's held-out counts; on a fake store, every variable's
+contrasts, the rankings, the tally and its CI count, the flags, the hypothesis's variables and both ρs
+(the untrusted left out, with the pair threshold lowered so they have an autocorrelation to leave out),
+the density check's input and the markdown's bold; the committed record against the committed store; the
+post-hoc cut leaving out exactly the patients with a bad value, refusing a missing median or another
+scoring's, and giving no Δ (not NaN) where every held-out value was left out; and the figures, where
+matplotlib is installed.
 
 ---
 

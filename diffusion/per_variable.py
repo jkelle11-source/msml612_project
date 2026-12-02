@@ -20,16 +20,25 @@ held-out count and its autocorrelation. The paired statistics and the verdict ar
   of held-out values; fewer than ``FEW_TARGETS`` is flagged, as is every variable in ``UNTRUSTED``.
 - **Chance.** With no true effect, a Δ clears ±1 SE at 4 df 37% of the time, so about 13 of 35 would
   separate by chance. The record counts how many did, and nothing corrects for the 35 comparisons.
+- **The split** between separated gains and harms (exploratory, chosen after the rankings were seen) is
+  tested at the level of seeds, not variables: every variable's Δ comes from the same 5 pairs of runs,
+  so the 35 move together seed by seed and are not independent coin flips. The p-value flips the sign
+  of whole seeds' Δs, over all 2^5 = 32 patterns, and counts the patterns whose |gains − harms| is at
+  least the one observed. Flipping every seed swaps gains and harms, so 5 seeds cannot give less than
+  2/32 = 0.0625.
 - **Autocorrelation** of a variable is the correlation of its standardized values one hour apart, over
   every pair of consecutive hours both observed in a training patient, with the known bad values left
   out. Only variables charted often enough to give ``MIN_PAIRS`` such pairs get one: the vitals and the
   blood gases. The labs, charted every 7-18 hours, have too few hourly pairs (at most 344) to measure it
   at the lag Ext 2's staleness works on, and a correlation over successive values at any gap would rank
-  them highest only because their variance is mostly between patients.
+  them highest only because their variance is mostly between patients. That pooled correlation still
+  counts some between-patient variance (a patient whose HR sits high all stay gives high pairs), so a
+  within-patient version, each patient's mean over its observed values removed first, is kept beside it.
 - **The hypothesis** (PROJECT_PLAN §4.2): Ext 2's gains concentrate on high-autocorrelation variables,
   HR and SysABP named. Two checks: the named variables' Δs, and the Spearman rank correlation between
   autocorrelation and relative Δ over the variables that have one, without ``UNTRUSTED``, with a
-  permutation p-value. Under the hypothesis it is negative (higher autocorrelation, larger gain).
+  permutation p-value. Under the hypothesis it is negative (higher autocorrelation, larger gain). The
+  same ρ against the within-patient autocorrelation is a robustness check.
 - **Post-hoc** (PROJECT_PLAN §3.5): each Δ again without the 12 test patients whose record holds a known
   bad value (``diffusion.headline.bad_value_patients``). It needs each random-regime run's
   ``median_test_random_0.1.npy`` in ``--sweep-dir`` (``outputs/sweep``, from Drive), each checked to give
@@ -38,15 +47,15 @@ held-out count and its autocorrelation. The paired statistics and the verdict ar
 """
 
 import argparse
+import itertools
 import json
-import math
 from pathlib import Path
 
 import numpy as np
 import yaml
 
 from data.physionet import known_bad_values, load_dataset
-from diffusion.headline import NAMES, bad_value_patients, contrast_name, contrast_values, difference, paired
+from diffusion.headline import bad_value_patients, contrast_name, contrast_values, difference, paired, signed
 from diffusion.results import RESULTS, UNITS
 from diffusion.run import CONFIG_PATH, DATASET_PATH, OUTPUTS
 from diffusion.score import holdout_masker
@@ -68,17 +77,24 @@ PERMUTATION_SEED = 9                        # the p-value's own stream; not a pr
 NULL_SEPARATION = 0.374                     # P(|T| > 1), T Student's t at 4 df (diffusion.headline)
 
 def autocorrelation(dataset):
-    """``{variable: {"lag1": r or None, "pairs": n, "observed": rate, "median_gap_hours": h}}`` on the train split."""
+    """``{variable: {"lag1": r or None, "lag1_within": r or None, "pairs": n, "observed": rate,
+    "median_gap_hours": h}}`` on the train split. ``lag1_within`` removes each patient's own mean first."""
     rows = dataset["train_idx"]
     values = dataset["values"][rows].astype(np.float64)
     seen = (dataset["mask"][rows] == 1) & ~known_bad_values(dataset)[rows]
+    # each patient's mean over its observed (not bad) values, (N, D); 0 where it has none
+    own_mean = (values * seen).sum(axis=1) / np.maximum(seen.sum(axis=1), 1)
+    within = values - own_mean[:, None, :]
     found = {}
     for j, variable in enumerate(str(f) for f in dataset["features"]):
         both = seen[:, :-1, j] & seen[:, 1:, j]
         pairs = int(both.sum())
-        r = float(np.corrcoef(values[:, :-1, j][both], values[:, 1:, j][both])[0, 1]) if pairs >= MIN_PAIRS else None
+        r, r_within = None, None
+        if pairs >= MIN_PAIRS:
+            r = float(np.corrcoef(values[:, :-1, j][both], values[:, 1:, j][both])[0, 1])
+            r_within = float(np.corrcoef(within[:, :-1, j][both], within[:, 1:, j][both])[0, 1])
         gaps = np.concatenate([np.diff(np.flatnonzero(patient)) for patient in seen[:, :, j]] or [np.array([])])
-        found[variable] = {"lag1": r, "pairs": pairs, "observed": float(seen[:, :, j].mean()),
+        found[variable] = {"lag1": r, "lag1_within": r_within, "pairs": pairs, "observed": float(seen[:, :, j].mean()),
                            "median_gap_hours": float(np.median(gaps)) if len(gaps) else None}
     return found
 
@@ -102,13 +118,29 @@ def spearman(x, y, permutations=PERMUTATIONS, seed=PERMUTATION_SEED):
     return {"rho": rho, "p": float((np.sum(np.abs(shuffled) >= abs(rho) - 1e-12) + 1) / (permutations + 1)),
             "n": len(rx), "permutations": permutations}
 
-def sign_test(a, b):
-    """Two-sided exact binomial p-value for ``a`` against ``b`` at even odds."""
-    n, k = a + b, min(a, b)
-    if n == 0:
-        return 1.0
-    tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
-    return min(1.0, 2 * tail)
+def separated_split(deltas):
+    """``(gains, harms)``: how many columns of ``deltas`` (seeds × variables) clear ±1 SE, by sign."""
+    mean = deltas.mean(axis=0)
+    se = deltas.std(axis=0, ddof=1) / np.sqrt(len(deltas))
+    separated = np.abs(mean) > se
+    return int((separated & (mean < 0)).sum()), int((separated & (mean > 0)).sum())
+
+def seed_flip_test(per_seed):
+    """Two-sided p-value of the gains-vs-harms split, flipping whole seeds' signs.
+
+    ``per_seed`` is each variable's ``{seed: Δ}``. Every variable's Δ comes from the same runs, so a seed
+    whose extension run happened to do well tilts every variable at once; flipping a seed's sign for all
+    variables together keeps that shared noise, where a binomial test over variables would treat them as
+    independent. Exact over all 2^n sign patterns; flipping every seed gives the same |gains − harms|, so
+    the smallest possible p is 2 / 2^n.
+    """
+    seeds = sorted(per_seed[0], key=int)
+    deltas = np.array([[row[seed] for seed in seeds] for row in per_seed]).T     # (seeds, variables)
+    gains, harms = separated_split(deltas)
+    hits = sum(abs(np.subtract(*separated_split(deltas * np.array(signs)[:, None]))) >= abs(gains - harms)
+               for signs in itertools.product((1, -1), repeat=len(seeds)))
+    patterns = 2 ** len(seeds)
+    return {"p": float(hits / patterns), "patterns": patterns, "smallest_p": 2 / patterns, "gains": gains, "harms": harms}
 
 def held_out_counts(dataset, protocol):
     """Each variable's number of held-out test values under the frozen 10% random holdout."""
@@ -161,8 +193,13 @@ def variable_row(store, variable, std, clean=None):
                  "se_separated": abs(delta["mean"]) > delta["se"],
                  "ci_excludes_0": delta["ci95"][0] > 0 or delta["ci95"][1] < 0}
         if clean is not None:
-            without = paired(contrast_values(clean, REGIME, HOLDOUT, weights, variable))
-            entry["without_bad_value_patients"] = {"delta": without["mean"], "se": without["se"], "ci95": without["ci95"]}
+            values = contrast_values(clean, REGIME, HOLDOUT, weights, variable)
+            if any(np.isnan(v) for v in values.values()):      # every held-out value was a left-out patient's
+                entry["without_bad_value_patients"] = None
+            else:
+                without = paired(values)
+                entry["without_bad_value_patients"] = {"delta": without["mean"], "se": without["se"],
+                                                       "ci95": without["ci95"]}
         row["contrasts"][key] = entry
     return row
 
@@ -184,12 +221,15 @@ def per_variable(store, dataset, protocol, clean=None):
         rows = [variables[v]["contrasts"][key] for v in features]
         gains = sum(r["se_separated"] and r["delta"] < 0 for r in rows)
         harms = sum(r["se_separated"] and r["delta"] > 0 for r in rows)
+        flip = seed_flip_test([r["per_seed"] for r in rows])
         return {"gains": gains, "harms": harms,
                 "expected_by_chance": round(NULL_SEPARATION * len(rows), 1), "of": len(rows),
                 "ci_excludes_0": sum(r["ci_excludes_0"] for r in rows),
                 "negative": sum(r["delta"] < 0 for r in rows),
-                # exploratory: are the separated ones split evenly, as they would be with no effect?
-                "sign_test_p": sign_test(gains, harms)}
+                # exploratory, chosen after the rankings were seen: is the split uneven beyond what the
+                # seeds' shared noise gives? Flips whole seeds, since the variables are not independent.
+                "split_test": {"note": "exploratory: chosen after the rankings were seen",
+                               "p": flip["p"], "patterns": flip["patterns"], "smallest_p": flip["smallest_p"]}}
 
     measured = [v for v in features if ac[v]["lag1"] is not None and v not in UNTRUSTED]
     hypothesis = {
@@ -198,6 +238,10 @@ def per_variable(store, dataset, protocol, clean=None):
         "spearman": {key: spearman([ac[v]["lag1"] for v in measured],
                                    [variables[v]["contrasts"][key]["relative"] for v in measured])
                      for key in ("ext2", "ext2_beside_ext1")},
+        # robustness: the same ρ with each patient's own mean removed before pairing
+        "spearman_within": {key: spearman([ac[v]["lag1_within"] for v in measured],
+                                          [variables[v]["contrasts"][key]["relative"] for v in measured])
+                            for key in ("ext2", "ext2_beside_ext1")},
     }
     # Exploratory, chosen after the rankings were seen (the top improvers are sparsely charted labs): does
     # any contrast's relative Δ follow how densely a variable is charted, over every trusted variable?
@@ -220,9 +264,6 @@ def per_variable(store, dataset, protocol, clean=None):
         "density": density,
         "variables": variables,
     }
-
-def signed(x, digits=4):
-    return f"{x:+.{digits}f}".replace("+0.0000", "0.0000").replace("-", "−")
 
 def percent(x):
     return f"{100 * x:+.1f}%".replace("-", "−")
@@ -252,10 +293,15 @@ def markdown(record):
     ]
     for key, title in (("best", "Ext 1+2 − base"), ("ext2", "Ext 2 − base")):
         t = record["tally"][key]
+        split = t["split_test"]
         lines += [f"**{title}:** {t['gains']} variables SE-separated as gains and {t['harms']} as harms, of {t['of']}; "
-                  f"about {t['expected_by_chance']} would separate by chance with no true effect, split evenly "
-                  f"(exploratory sign test on the split: p = {t['sign_test_p']:.3f}). "
-                  f"{t['ci_excludes_0']} have a 95% CI that excludes 0. Δ is negative for {t['negative']} of {t['of']}.", ""]
+                  f"about {t['expected_by_chance']} would separate by chance with no true effect, split evenly. "
+                  f"Is the split uneven beyond chance? Exploratory, chosen after the rankings were seen: flipping the "
+                  f"sign of whole seeds' Δs (all {split['patterns']} patterns; the variables share their seeds' runs, "
+                  f"so they are not independent), p = {split['p']:.4f}"
+                  + (f", the smallest {len(record['seeds'])} seeds can give. " if split["p"] <= split["smallest_p"] else
+                     f" ({len(record['seeds'])} seeds cannot give less than {split['smallest_p']:.4f}). ")
+                  + f"{t['ci_excludes_0']} have a 95% CI that excludes 0. Δ is negative for {t['negative']} of {t['of']}.", ""]
 
     lines += ["## Top and bottom 5: Ext 1+2 − base, by relative Δ", "",
               "| Rank | Most improved | Δ ± SE (relative) | Least improved | Δ ± SE (relative) |", "| --- | --- | --- | --- | --- |"]
@@ -271,19 +317,24 @@ def markdown(record):
         r = v[name]["autocorrelation"]["lag1"]
         lines.append(f"| {name} (named in §4.2; r = {'—' if r is None else f'{r:.2f}'}) | "
                      f"{delta(name, 'ext2')} | {delta(name, 'ext2_beside_ext1')} |")
-    s = h["spearman"]
+    s, w = h["spearman"], h["spearman_within"]
     lines.append(f"| Spearman ρ, autocorrelation vs. relative Δ, {s['ext2']['n']} variables | "
                  f"ρ = {signed(s['ext2']['rho'], 2)}, p = {s['ext2']['p']:.2f} | "
                  f"ρ = {signed(s['ext2_beside_ext1']['rho'], 2)}, p = {s['ext2_beside_ext1']['p']:.2f} |")
+    lines.append(f"| The same, within-patient autocorrelation (each patient's mean removed; robustness) | "
+                 f"ρ = {signed(w['ext2']['rho'], 2)}, p = {w['ext2']['p']:.2f} | "
+                 f"ρ = {signed(w['ext2_beside_ext1']['rho'], 2)}, p = {w['ext2_beside_ext1']['p']:.2f} |")
     lines += ["", f"Variables in ρ: {', '.join(h['variables'])}. Under the hypothesis ρ is negative. The p-value is "
-              f"two-sided, from {s['ext2']['permutations']:,} permutations.", ""]
+              f"two-sided, from {s['ext2']['permutations']:,} permutations. The pooled autocorrelation also counts "
+              "differences between patients (a patient whose value sits high all stay gives high pairs), so the "
+              "within-patient one removes each patient's mean over its observed values first.", ""]
     d = record["density"]
     lines += [f"**Exploratory, chosen after the rankings were seen:** Spearman ρ of relative Δ against the share of "
               f"hours a variable is charted, over the {d['variables']} trusted variables: "
               + "; ".join(f"{record['contrasts'][key]} ρ = {signed(s['rho'], 2)}, p = {s['p']:.2f}"
                           for key, s in d["spearman"].items()) + ".", ""]
 
-    header = ["Variable", "Held out", "r (1 h)", "Base MAE", "Ext 1+2 MAE", "Base MAE (raw)",
+    header = ["Variable", "Held out", "r (1 h)", "r within (1 h)", "Base MAE", "Ext 1+2 MAE", "Base MAE (raw)",
               "Ext 1+2 − base", "Ext 2 − base", "Ext 1+2 − Ext 1"]
     if post_hoc:
         header += ["Ext 1+2 − base, without the 12 (post-hoc)", "Ext 2 − base, without the 12 (post-hoc)"]
@@ -291,14 +342,14 @@ def markdown(record):
               "| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
     for name in ranking["improvers"] + [n for n in sorted(v, key=lambda n: v[n]["contrasts"]["best"]["relative"])
                                         if n not in ranking["improvers"]]:
-        row, r = v[name], v[name]["autocorrelation"]["lag1"]
-        cells = [mark(name), str(row["held_out"]), "—" if r is None else f"{r:.2f}",
+        row, ac = v[name], v[name]["autocorrelation"]
+        cells = [mark(name), str(row["held_out"]), *("—" if ac[k] is None else f"{ac[k]:.2f}" for k in ("lag1", "lag1_within")),
                  f"{row['mae']['base']['standardized']:.4f}", f"{row['mae'][BEST]['standardized']:.4f}",
                  f"{row['mae']['base']['raw']:.3g}", delta(name, "best"), delta(name, "ext2"), delta(name, "ext2_beside_ext1")]
         if post_hoc:
             for key in ("best", "ext2"):
-                w = row["contrasts"][key]["without_bad_value_patients"]
-                cells.append(f"{signed(w['delta'])} ± {w['se']:.4f}")
+                without = row["contrasts"][key]["without_bad_value_patients"]
+                cells.append("—" if without is None else f"{signed(without['delta'])} ± {without['se']:.4f}")
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 

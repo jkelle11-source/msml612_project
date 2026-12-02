@@ -164,7 +164,7 @@ class ContinuousTimeEncoding(nn.Module):
 
 - **Toggle:** `--use_time_encoding`. The encoding is **added to the denoiser input** like a positional encoding — it does **not** touch the attention logits.
 - **Size:** $d_k = 16$ (`model.time_encoding_dk`): 15 waves whose starting frequencies span the 0–48 h range, for 1,121 weights at `d_model` 64 (Ext 1 adds 106,305). Not tuned; no ablation row sweeps it.
-- **Primary evaluation regime:** high-autocorrelation variables, where recency matters most: heart rate and, standing in for SpO2 (not one of our 35 features; SaO2, a sparse lab, is), systolic arterial pressure (SysABP), the densest vital after HR apart from urine output (settled in M5-2).
+- **Primary evaluation regime:** high-autocorrelation variables, where recency matters most: heart rate and, standing in for SpO2 (not one of our 35 features; SaO2, a sparse lab, is), systolic arterial pressure (SysABP), the densest vital after HR apart from urine output (settled in M5-2). **Outcome (`M9-2`): not supported.** Ext 2 − base is +0.0008 ± 0.0005 on HR (an SE-separated harm, M7-2) and +0.0001 ± 0.0005 on SysABP (no significant effect). Over the 11 trusted variables charted often enough to measure an hourly autocorrelation, Spearman's ρ between it and Ext 2's relative Δ is +0.22 (p = 0.52), the opposite sign to the hypothesis and indistinguishable from none, and the same with each patient's mean removed (`results/per_variable.md`).
 
 ### 4.3 Extension 3 (Stretch) — Studentized, Patient-Level Conformal Intervals
 
