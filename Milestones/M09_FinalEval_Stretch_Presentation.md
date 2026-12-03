@@ -35,6 +35,8 @@
 - A one-paragraph results summary stating which effects are SE-separated and which are null, each null with the largest gain its 95% CI allows, and each extension's gate (§3.5).
 - Beside each paired Δ, the same Δ without the test patients whose record holds a known bad value (added Nov 25, §3.5). It is post-hoc for the sweep's contrasts (M7-2's `results/headline.json`, labelled so) and planned for M8's. Verdicts stay on all patients.
 
+**Settled at the review of #72** (Dec 2, §3.5). A study's value becomes a variant's best config only if it is better than the sweep's value with a 95% CI that excludes 0 on every holdout it was scored on; of the values that pass, the cheapest stays unless a costlier one is better than it by the same bar. The paired table stays at the sweep's config, and the best config is a row of its own: Ext 1+2 at d_model 128, whose gain says nothing about the extensions, since base was never trained at 128. The table also carries `M8-2`'s inference times.
+
 **Definition of Done**
 - [ ] Final numbers frozen and consistent with the raw results store.
 - [ ] Best config per variant justified from the ablation.

@@ -2333,11 +2333,12 @@
    }
   ]
  },
- "note": "M9-1's final table: M7-2's headline record with each variant's best config from M8-1's ablation",
+ "note": "M9-1's final table: M7-2's headline record with each variant's best config from M8-1's ablation and the inference times from M8-2",
  "sources": {
   "results/headline.json": "0728c530e541e835ba2cd18013a1ed987751be9d368d1e6f480bdd005bfb4149",
   "results/ablation.json": "c0074f137a4a3b046793304b2d443c2732ae87b73f64a30ad654aea2af46b3d1",
-  "results/sweep.json": "12f1a79e11bdf6dd8f8832e142efe7d5cd5c1e64aab2bea099aadc4d4abd9461"
+  "results/sweep.json": "12f1a79e11bdf6dd8f8832e142efe7d5cd5c1e64aab2bea099aadc4d4abd9461",
+  "results/latency.json": "6c6104dc399f43a5a3c784ab4ba652f356de3c411e1ebcf0f6279bc08173f021"
  },
  "sweep_config": {
   "d_model": 64,
@@ -2370,7 +2371,9 @@
      "steps": 50,
      "encoder_layers": 2
     },
-    "why": []
+    "why": [],
+    "read": [],
+    "versus": []
    },
    "ext1": {
     "settings": {
@@ -2378,7 +2381,9 @@
      "steps": 50,
      "encoder_layers": 2
     },
-    "why": []
+    "why": [],
+    "read": [],
+    "versus": []
    },
    "ext2": {
     "settings": {
@@ -2386,7 +2391,9 @@
      "steps": 50,
      "encoder_layers": 2
     },
-    "why": []
+    "why": [],
+    "read": [],
+    "versus": []
    },
    "ext1+2": {
     "settings": {
@@ -2395,9 +2402,346 @@
      "encoder_layers": 2
     },
     "why": [
-     "d_model: 128 and 256 SE-separated better than 64 on every holdout scored (128 random/0.1 −0.0048 ± 0.0010; 256 random/0.1 −0.0038 ± 0.0007)",
-     "T: none of 100, 200 SE-separated better than 50 on every holdout scored (100 random/0.1 +0.0751 ± 0.0605; 200 random/0.1 +4151.4577 ± 4122.2138)",
-     "encoder layers: none of 1, 3 SE-separated better than 2 on every holdout scored (1 random/0.1 +0.0009 ± 0.0004; 1 block/0.1 −0.0006 ± 0.0012; 3 random/0.1 +0.0021 ± 0.0026; 3 block/0.1 +0.0011 ± 0.0008)"
+     "d_model: 128 and 256 are better than 64 with a 95% CI excluding 0 on every holdout scored; the cheaper stays unless a costlier one beats it (256 − 128 random/0.1 +0.0010 ± 0.0009, not better, so 128 stays)",
+     "T: none of 100, 200 is better than 50 with a 95% CI excluding 0 on every holdout scored",
+     "encoder layers: none of 1, 3 is better than 2 with a 95% CI excluding 0 on every holdout scored"
+    ],
+    "read": [
+     {
+      "study": "d_model",
+      "value": 128,
+      "against": 64,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": -0.004810960308189588,
+       "se": 0.0009955712753179477,
+       "n_seeds": 3,
+       "ci95": [
+        -0.009094558042650181,
+        -0.000527362573728994
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.006091461484175803,
+        "43": -0.002850208282697053,
+        "44": -0.005491211157695908
+       }
+      },
+      "delta_without": {
+       "mean": -0.005192044082385948,
+       "se": 0.0013303591052815811,
+       "n_seeds": 3,
+       "ci95": [
+        -0.01091611767780306,
+        0.0005320295130311634
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.005770348366824135,
+        "43": -0.0026537278370016015,
+        "44": -0.007152056043332106
+       }
+      },
+      "passes": true
+     },
+     {
+      "study": "d_model",
+      "value": 256,
+      "against": 64,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": -0.003815780175654241,
+       "se": 0.0007001983232249088,
+       "n_seeds": 3,
+       "ci95": [
+        -0.006828490591672865,
+        -0.0008030697596356174
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.0032235308636305304,
+        "43": -0.0030129218291376214,
+        "44": -0.005210887834194572
+       }
+      },
+      "delta_without": {
+       "mean": -0.004097334682560831,
+       "se": 0.0009460718542309411,
+       "n_seeds": 3,
+       "ci95": [
+        -0.008167953584383152,
+        -2.6715780738509505e-05
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.003808592813702022,
+        "43": -0.002622252944023268,
+        "44": -0.005861158289957202
+       }
+      },
+      "passes": true
+     },
+     {
+      "study": "steps",
+      "value": 100,
+      "against": 50,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.07512035304781416,
+       "se": 0.06047697751073542,
+       "n_seeds": 3,
+       "ci95": [
+        -0.18509109566968412,
+        0.33533180176531246
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.1954654980311468,
+        "43": 0.02544439837845025,
+        "44": 0.00445116273384541
+       }
+      },
+      "delta_without": {
+       "mean": 0.011754367278907968,
+       "se": 0.008042353737770251,
+       "n_seeds": 3,
+       "ci95": [
+        -0.022849090157970417,
+        0.04635782471578635
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.004152820494266463,
+        "43": 0.027831163064127862,
+        "44": 0.003279118278329579
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "steps",
+      "value": 200,
+      "against": 50,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 4151.457712091285,
+       "se": 4122.2138005461975,
+       "n_seeds": 3,
+       "ci95": [
+        -13584.997863470215,
+        21887.913287652787
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 1.703371559565791,
+        "43": 12395.82384313576,
+        "44": 56.84592157853017
+       }
+      },
+      "delta_without": {
+       "mean": 0.03647448939863333,
+       "se": 0.00954900731553314,
+       "n_seeds": 3,
+       "ci95": [
+        -0.004611575574567282,
+        0.07756055437183393
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.04654144760735218,
+        "43": 0.04549600536557319,
+        "44": 0.017386015222974616
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 1,
+      "against": 2,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.0009346435271392987,
+       "se": 0.0004032673500758001,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0008004759464663931,
+        0.0026697630007449904
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.001042271334531636,
+        "43": 0.001573062140895476,
+        "44": 0.00018859710599078428
+       }
+      },
+      "delta_without": {
+       "mean": 0.00014764004566258002,
+       "se": 0.0008688973687457848,
+       "n_seeds": 3,
+       "ci95": [
+        -0.003590923824663577,
+        0.0038862039159887375
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.001362494630983646,
+        "43": 0.0016474005127528335,
+        "44": 0.0001580142552185526
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 1,
+      "against": 2,
+      "holdout": "block/0.1",
+      "delta": {
+       "mean": -0.0005693966429613692,
+       "se": 0.0011565813769226945,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0055457649741219315,
+        0.004406971688199194
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.000776376096516096,
+        "43": 0.0015293151450632703,
+        "44": -0.0024611289774312817
+       }
+      },
+      "delta_without": {
+       "mean": -0.0009865222690279563,
+       "se": 0.0012342921838062084,
+       "n_seeds": 3,
+       "ci95": [
+        -0.00629725323655829,
+        0.004324208698502378
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.0019214584217122077,
+        "43": 0.0014595443966743948,
+        "44": -0.002497652782046056
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 3,
+      "against": 2,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.002071927508832727,
+       "se": 0.002599156800189852,
+       "n_seeds": 3,
+       "ci95": [
+        -0.009111342294974541,
+        0.013255197312639995
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.004922917159505241,
+        "43": -0.0031179718809384027,
+        "44": 0.004410837247931343
+       }
+      },
+      "delta_without": {
+       "mean": 0.0007040256127681018,
+       "se": 0.0008701569157266439,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0030399576511538897,
+        0.004448008876690094
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0007401246071108425,
+        "43": -0.0008208556005933343,
+        "44": 0.002192807831786797
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 3,
+      "against": 2,
+      "holdout": "block/0.1",
+      "delta": {
+       "mean": 0.0011254515729448762,
+       "se": 0.0007704805739862299,
+       "n_seeds": 3,
+       "ci95": [
+        -0.002189658980158698,
+        0.004440562126048451
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0025379232127724083,
+        "43": 0.0009527078754496543,
+        "44": -0.0001142763693874338
+       }
+      },
+      "delta_without": {
+       "mean": 0.00020090007966731363,
+       "se": 0.0007559054465092102,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0030514987574718796,
+        0.0034532989168065066
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0009275517900533825,
+        "43": 0.0009856866323122992,
+        "44": -0.0013105381833637408
+       }
+      },
+      "passes": false
+     }
+    ],
+    "versus": [
+     {
+      "study": "d_model",
+      "value": 256,
+      "against": 128,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.0009951801325353467,
+       "se": 0.0009450689939166773,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0030711238093472275,
+        0.00506148407441792
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0028679306205452726,
+        "43": -0.00016271354644056824,
+        "44": 0.0002803233235013358
+       }
+      },
+      "delta_without": {
+       "mean": 0.0010947093998251167,
+       "se": 0.0005657924411191523,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0013396991443335275,
+        0.003529117943983761
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.001961755553122113,
+        "43": 3.1474892978333724e-05,
+        "44": 0.0012908977533749033
+       }
+      },
+      "better": false
+     }
     ],
     "moved": "d_model",
     "rows": [
@@ -2467,7 +2811,9 @@
      "steps": 50,
      "encoder_layers": 2
     },
-    "why": []
+    "why": [],
+    "read": [],
+    "versus": []
    },
    "ext1": {
     "settings": {
@@ -2476,10 +2822,263 @@
      "encoder_layers": 2
     },
     "why": [
-     "encoder layers: none of 1, 3 SE-separated better than 2 on every holdout scored (1 random/0.1 +0.0016 ± 0.0007; 1 block/0.1 +0.0026 ± 0.0013; 3 random/0.1 +0.0018 ± 0.0014; 3 block/0.1 +0.0014 ± 0.0015)"
-    ]
+     "encoder layers: none of 1, 3 is better than 2 with a 95% CI excluding 0 on every holdout scored"
+    ],
+    "read": [
+     {
+      "study": "encoder_layers",
+      "value": 1,
+      "against": 2,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.0016259917637425532,
+       "se": 0.0007443183605914574,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0015765518634113628,
+        0.004828535390896469
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0027257381814408677,
+        "43": 0.0002072412169966953,
+        "44": 0.0019449958927900968
+       }
+      },
+      "delta_without": {
+       "mean": 4.389255282163015e-05,
+       "se": 0.00027800796031161146,
+       "n_seeds": 3,
+       "ci95": [
+        -0.001152279231637006,
+        0.0012400643372802661
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.00012164506596587521,
+        "43": 0.0004818089010733273,
+        "44": -0.0004717763085743121
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 1,
+      "against": 2,
+      "holdout": "block/0.1",
+      "delta": {
+       "mean": 0.002602376267581974,
+       "se": 0.0013145133240060787,
+       "n_seeds": 3,
+       "ci95": [
+        -0.003053518429492753,
+        0.0082582709646567
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.002183694299015271,
+        "43": 0.0005639706260495148,
+        "44": 0.005059463877681136
+       }
+      },
+      "delta_without": {
+       "mean": 0.0010566510270227925,
+       "se": 0.0002922257960676224,
+       "n_seeds": 3,
+       "ci95": [
+        -0.00020069517110495147,
+        0.002313997225150536
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0015988596997675852,
+        "43": 0.0005966153167012433,
+        "44": 0.0009744780645995488
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 3,
+      "against": 2,
+      "holdout": "random/0.1",
+      "delta": {
+       "mean": 0.001806358162493175,
+       "se": 0.0014430321621044782,
+       "n_seeds": 3,
+       "ci95": [
+        -0.004402508498882144,
+        0.008015224823868494
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.001981123453167727,
+        "43": -0.0007758427693101422,
+        "44": 0.00421379380362194
+       }
+      },
+      "delta_without": {
+       "mean": -0.0004397657957157612,
+       "se": 0.000695706604993678,
+       "n_seeds": 3,
+       "ci95": [
+        -0.003433149906811625,
+        0.002553618315380103
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.00044807465105303756,
+        "43": -0.00164058907028386,
+        "44": 0.000769366334189614
+       }
+      },
+      "passes": false
+     },
+     {
+      "study": "encoder_layers",
+      "value": 3,
+      "against": 2,
+      "holdout": "block/0.1",
+      "delta": {
+       "mean": 0.001409154993736006,
+       "se": 0.0015023735920511535,
+       "n_seeds": 3,
+       "ci95": [
+        -0.005055037249223666,
+        0.007873347236695678
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": 0.0015595320842396454,
+        "43": -0.001264960114207958,
+        "44": 0.0039328930111763305
+       }
+      },
+      "delta_without": {
+       "mean": -0.0007231182964761625,
+       "se": 0.0005302141087494104,
+       "n_seeds": 3,
+       "ci95": [
+        -0.0030044456221291396,
+        0.0015582090291768142
+       ],
+       "t": 4.302653,
+       "per_seed": {
+        "42": -0.00048565371143910463,
+        "43": -0.0017368863041986593,
+        "44": 5.31851262092764e-05
+       }
+      },
+      "passes": false
+     }
+    ],
+    "versus": []
    }
   }
  },
- "summary": "Against base: Ext 1 − base (random regime, random holdout): −0.0002 ± 0.0018, 95% CI −0.0053 to +0.0049, no significant effect (the CI allows a gain of at most 0.0053); Ext 2 − base (random regime, random holdout): +0.0031 ± 0.0019, 95% CI −0.0021 to +0.0083, SE-separated, worse by 1.7 SE, not established at 95% (the CI allows a gain of at most 0.0021); Ext 1+2 − base (random regime, random holdout): −0.0011 ± 0.0013, 95% CI −0.0047 to +0.0024, no significant effect (the CI allows a gain of at most 0.0047); Ext 1 − base (block-aware regime, block holdout): +0.0007 ± 0.0009, 95% CI −0.0018 to +0.0031, no significant effect (the CI allows a gain of at most 0.0018); Ext 1 − base (random regime, block holdout): +0.0015 ± 0.0012, 95% CI −0.0019 to +0.0049, SE-separated, worse by 1.2 SE, not established at 95% (the CI allows a gain of at most 0.0019); Ext 2 − base, HR (random regime, random holdout): +0.0008 ± 0.0005, 95% CI −0.0005 to +0.0021, SE-separated, worse by 1.7 SE, not established at 95% (the CI allows a gain of at most 0.0005); Ext 2 − base, SysABP (random regime, random holdout): +0.0001 ± 0.0005, 95% CI −0.0014 to +0.0016, no significant effect (the CI allows a gain of at most 0.0014). M8-4's attribution checks did not run (a null needs no control). Exploratory: 6 of the 6 interaction contrasts are SE-separated, 6 of them gains, and 3 have a 95% CI that excludes 0; nothing corrects for the number of contrasts. Gates, mean |g| ± SE over seeds: Ext 1's mask encoder 0.203 ± 0.025 (random regime); Ext 2's time encoder 0.050 ± 0.003 (random regime); Ext 1+2's mask encoder 0.202 ± 0.025 (random regime); Ext 1+2's time encoder 0.040 ± 0.002 (random regime); Ext 1's mask encoder 0.172 ± 0.009 (block-aware regime); whether an extension helped is read from its Δ, never its gate. Ext 1+2's best config (random regime) is d_model 128, T 50, encoder layers 2: d_model 128 − 64 (random regime, random holdout): −0.0048 ± 0.0010, 95% CI −0.0091 to −0.0005, SE-separated, better by 4.8 SE, at seeds 42–44. Every other variant keeps the sweep's config."
+ "inference": {
+  "source": "results/latency.json",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "torch": "2.14.1+cu130",
+  "tf32": true,
+  "n_samples": 100,
+  "batch_size": 16,
+  "rounds": 10,
+  "commit": "c2eb5d1755226256736bcea198bfd4e3401d4541",
+  "rows": [
+   {
+    "label": "base",
+    "variant": "base",
+    "settings": {
+     "d_model": 64,
+     "steps": 50,
+     "encoder_layers": 2
+    },
+    "best_config": false,
+    "weights": 414065,
+    "seconds_per_patient": 2.2658914499697858,
+    "iqr_per_patient": [
+     2.2620999783575826,
+     2.2663267578209343
+    ],
+    "times_base": 1.0,
+    "times_sweep_config": 1.0
+   },
+   {
+    "label": "Ext 1",
+    "variant": "ext1",
+    "settings": {
+     "d_model": 64,
+     "steps": 50,
+     "encoder_layers": 2
+    },
+    "best_config": false,
+    "weights": 520370,
+    "seconds_per_patient": 2.2697380837780656,
+    "iqr_per_patient": [
+     2.2661025308116223,
+     2.2708199239132227
+    ],
+    "times_base": 1.0016976249274125,
+    "times_sweep_config": 1.0
+   },
+   {
+    "label": "Ext 2",
+    "variant": "ext2",
+    "settings": {
+     "d_model": 64,
+     "steps": 50,
+     "encoder_layers": 2
+    },
+    "best_config": false,
+    "weights": 415186,
+    "seconds_per_patient": 2.270152322249487,
+    "iqr_per_patient": [
+     2.266502956230397,
+     2.2719264466577442
+    ],
+    "times_base": 1.0018804397182213,
+    "times_sweep_config": 1.0
+   },
+   {
+    "label": "Ext 1+2",
+    "variant": "ext1+2",
+    "settings": {
+     "d_model": 64,
+     "steps": 50,
+     "encoder_layers": 2
+    },
+    "best_config": false,
+    "weights": 521491,
+    "seconds_per_patient": 2.2729772860911908,
+    "iqr_per_patient": [
+     2.268630123202456,
+     2.2743892580401734
+    ],
+    "times_base": 1.0031271736876448,
+    "times_sweep_config": 1.0
+   },
+   {
+    "label": "Ext 1+2 at d_model 128 (best config, random regime)",
+    "variant": "ext1+2",
+    "settings": {
+     "d_model": 128,
+     "steps": 50,
+     "encoder_layers": 2
+    },
+    "best_config": true,
+    "weights": 1541075,
+    "seconds_per_patient": 3.241495174319425,
+    "iqr_per_patient": [
+     3.2368612165337254,
+     3.241740360528638
+    ],
+    "times_base": 1.4305606627195881,
+    "times_sweep_config": 1.426100997205204
+   }
+  ]
+ },
+ "summary": "No extension separates from base as a gain: of the 10 contrasts against base, 4 are SE-separated (all of them harms) and none has a 95% CI that excludes 0. The confirmatory main effects, in the random regime on the random holdout: Ext 1 −0.0002 ± 0.0018 (95% CI −0.0053 to +0.0049), no significant effect; Ext 2 +0.0031 ± 0.0019 (95% CI −0.0021 to +0.0083), an SE-separated harm, not established at 95%; Ext 1+2 −0.0011 ± 0.0013 (95% CI −0.0047 to +0.0024), no significant effect. Ext 1's primary test, its block contrast in the block-aware regime, is +0.0007 ± 0.0009 (95% CI −0.0018 to +0.0031), no significant effect, so M8-4's attribution checks did not run (a null needs no control). Ext 2's primary test, on high-autocorrelation variables: HR +0.0008 ± 0.0005 (95% CI −0.0005 to +0.0021), an SE-separated harm, not established at 95%; SysABP +0.0001 ± 0.0005 (95% CI −0.0014 to +0.0016), no significant effect. The largest gain each of these CIs allows: 0.0053 (Ext 1), 0.0021 (Ext 2), 0.0047 (Ext 1+2), 0.0018 (Ext 1's block contrast), 0.0005 (Ext 2 on HR), 0.0014 (Ext 2 on SysABP). Without the 12 test patients whose record holds a known bad value (post-hoc), only Ext 2 − base, HR (random regime, random holdout) stays separated; Ext 1+2 − base (random regime, random holdout) separates instead, at −0.0011 ± 0.0003 (95% CI −0.0021 to −0.0001), which, read after the results were seen, is not a claim. The interaction is exploratory: 6 of its 6 contrasts are SE-separated (all of them gains) and 3 have a 95% CI that excludes 0, but without the 12 (post-hoc) 1 stays separated and none has a CI that excludes 0, so most of it comes from those patients; it is not asserted. The extensions' gates, mean |g| ± SE over seeds: Ext 1's mask encoder 0.203 ± 0.025, Ext 2's time encoder 0.050 ± 0.003, Ext 1+2's mask encoder 0.202 ± 0.025 and time encoder 0.040 ± 0.002 (random regime); Ext 1's mask encoder 0.172 ± 0.009 (block-aware regime). Whether an extension helped is read from its Δ, never its gate. The best config moves for Ext 1+2 alone (random regime), to d_model 128: −0.0048 ± 0.0010 (95% CI −0.0091 to −0.0005) against d_model 64 on the random holdout, without the 12 (planned) −0.0052 ± 0.0013, at seeds 42–44, for 1.43 times its inference time at d_model 64. Base was never trained at d_model 128, so the gain comes from the d_model change and says nothing about the extensions. Every other variant keeps the sweep's config (d_model 64, T 50, encoder layers 2)."
 }

@@ -2145,35 +2145,55 @@ matplotlib is installed.
 ## The final results table (M9-1)
 
 The table the report and slides cite: [`results/final.md`](results/final.md) (generated, with
-`results/final.json`). It is M7-2's headline table with each variant's best config from the ablation,
-and a one-paragraph summary of every verdict.
+`results/final.json`). It is M7-2's headline table with each variant's best config from the ablation
+and each variant's inference time from M8-2, under a one-paragraph summary of every verdict.
 
 ```text
 uv run python -m diffusion.final_table      # results/final.json and results/final.md
 ```
 
-It reads `results/headline.json` and `results/ablation.json`, so it needs no run folders, but it first
-checks both against the sweep's store. The headline record must be the one `diffusion.headline` rebuilds
+It reads `results/headline.json`, `results/ablation.json` and `results/latency.json`, so it needs no run
+folders, but it checks them first. The headline record must be the one `diffusion.headline` rebuilds
 from `results/sweep.json`. Each ablation study's sweep value must be the sweep's own runs, with the same
-read without the bad-value patients as the headline's. `final.json` records the SHA-256 of all three files.
+read without the bad-value patients as the headline's. The latency record must be complete and timed on
+the sweep's GPU, with TF32 as the protocol sets it and the scoring's 100 draws at batch 16.
+`final.json` records the SHA-256 of all four files.
 
+- **The summary** leads with the verdict: no extension separates from base as a gain, and of the 10
+  contrasts against base, 4 are SE-separated, all harms, none with a 95% CI that excludes 0. It gives
+  each confirmatory and primary Δ with the largest gain its CI allows, what the post-hoc read without
+  the 12 bad-value patients keeps, the exploratory interaction with its own post-hoc read (6 of 6
+  contrasts separated over all patients, 1 without the 12, so it is not asserted), the gates, and the
+  best config with its inference time.
 - **The paired table stays at the sweep's config** (d_model 64, T 50, 2 encoder layers). That is the only
   config all four variants were trained at, so every Δ and verdict is M7-2's.
-- **Best config.** A study's value replaces the sweep's only if it is SE-separated better on every
-  holdout it was scored on; of those, the one with the largest gain. Two settings that each beat the
-  sweep's alone were never trained together, so they are refused rather than combined. A variant the
-  ablation didn't train keeps the sweep's config.
-- **The result:** only Ext 1+2 moves, to d_model 128 (−0.0048 ± 0.0010 against 64, 95% CI excludes 0).
-  It is a row of its own, from the ablation's runs at seeds 42–44, paired only with Ext 1+2 at 64 on the
-  same seeds. It was scored on the random holdout alone, so its block column reads "not scored".
+- **Best config** (settled at the M9-1 review, PROJECT_PLAN §3.5). A study's value replaces the sweep's
+  only if it is better with a 95% CI that excludes 0 on every holdout it was scored on. That bar is
+  stricter than the ±1 SE verdict rule because it picks one value out of several at 3 seeds, where a
+  value with no true effect looks better by 1 SE about one time in five. Of the values that pass, the
+  cheapest stays unless a costlier one is better than it by the same bar, paired over the same seeds.
+  Two settings that each pass alone were never trained together, so they are refused rather than
+  combined. A variant the ablation didn't train keeps the sweep's config. The table lists every contrast
+  the rule read, each with its planned read without the 12 beside it, and notes that T's reads over all
+  patients are blown up by the two pH entries ([Caveat: the T table](#the-ablation-m8-1)).
+- **The result:** only Ext 1+2 moves, to d_model 128 (−0.0048 ± 0.0010 against 64, 95% CI −0.0091 to
+  −0.0005). d_model 256 passes too, but 256 − 128 is +0.0010 ± 0.0009, so the cheaper 128 stays. The row
+  comes from the ablation's runs at seeds 42–44 and is paired only with Ext 1+2 at 64 on the same seeds.
+  It was scored on the random holdout alone, so its block column reads "not scored". **Base was never
+  trained at d_model 128, so this gain comes from the wider model and says nothing about the
+  extensions.**
 - **Without the bad-value patients:** post-hoc for the sweep's contrasts (M7-2), planned for the
-  best-config row (M8-1), as PROJECT_PLAN §3.5 says.
-- **Inference time** comes from M8-2 and is added when it lands.
+  ablation's (M8-1), as PROJECT_PLAN §3.5 says.
+- **Inference time** (M8-2's seconds per patient at 100 draws): the extensions add at most 0.3% to
+  base's 2.266 s, and the best config, at 3.241 s, takes 1.43 times as long as Ext 1+2 at d_model 64.
 
 Tests (`tests/test_final_table.py`): the committed record and table against their sources; Ext 1+2
-moving to d_model 128 and no other cell moving (Ext 1 block-aware's depths are SE-separated, but worse);
-the largest gain winning; a value better on one holdout but not the other staying put; two moved
-settings refused; and a headline or ablation record that is not of the store refused.
+moving to d_model 128 and no other cell moving (Ext 1 block-aware's depths are worse than 2 on some
+holdout and pass on none); a costlier value replacing the cheapest only when it beats it on every
+holdout; a value better by 1 SE but with a CI that includes 0 staying put; a value better on one
+holdout but not the other staying put; two moved settings refused; a headline, ablation or latency
+record that is not of the store or the runs' scoring refused; the inference rows; and the summary's
+counts and caveats, a gain included.
 
 ---
 
