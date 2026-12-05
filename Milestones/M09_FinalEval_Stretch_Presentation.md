@@ -89,7 +89,7 @@
 - **Assignee:** @jkelle11-source, @JoshOlu, @SankhaS
 - **Labels:** `writing`, `presentation`, `deliverable`
 - **Blocked by:** `M9-1`
-- **Blocks:** —
+- **Blocks:** `M10-3`
 
 **Context.** The graded presentation. Lead with the guaranteed high-performance wins — benchmark reproduction and the MAE-vs-latency curve — then each extension in its best honest regime, with the significance bar stated up front (§7). Shared work with assigned speaking parts.
 
