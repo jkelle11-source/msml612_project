@@ -1,0 +1,178 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\begin{center}
+  {\large MSML612: Deep Learning}\\[2pt]
+  {\large Final Project Report, Group 1}\\[16pt]
+  {\LARGE\bfseries Missingness-Aware Diffusion Imputation\\[4pt] for Clinical Time Series}\\[8pt]
+  {\large Extending CSDI with a Learned Missingness Embedding\\ and Time-Since-Last-Observation Encoding}\\[16pt]
+  Jacob Keller \qquad Sankhasubhra Ghosal \qquad Joshua Olumese\\[4pt]
+  University of Maryland\\[2pt]
+  December 10, 2026
+\end{center}
+
+\vspace{8pt}
+
+\begin{abstract}
+Patient records from intensive care units (ICUs) have many missing values. In the PhysioNet 2012
+dataset, about 80\% of the hourly values are missing, and the gaps are not random. Most clinical
+prediction models need complete inputs, so the gaps must first be filled in, a task called
+\emph{imputation}. In this project we reproduce CSDI, a diffusion model that fills gaps by sampling
+many possible values, and so also shows how uncertain it is. We then add two extensions to it. The
+first is a learned embedding of the missingness pattern that looks across both time and variables.
+The second tells the model, for each variable, how many hours have passed since it was last
+measured. To keep the comparison fair, every model is trained on the same five random seeds and
+compared with the base model seed by seed. Our reproduced CSDI reaches a mean absolute error (MAE)
+of 0.2197 on standardized values, against 0.217 in the original paper. This is 51\% lower than
+forward fill and 18\% lower than our run of BRITS, a recurrent neural network method. Neither
+extension gives a clear gain: no extension's 95\% confidence interval allows a gain larger than
+0.0053. Our best model is the combined model with a wider network (128 channels instead of 64),
+with an MAE of 0.2134 at 1.43 times the inference time of the default width. The base model was
+not trained at this width, so this gain comes from the larger network, not from the extensions.
+\end{abstract}
+
+\section{Problem Statement}
+
+\subsection{Missing values in ICU records}
+
+Patients in an intensive care unit are watched closely. Monitors and nurses record vital signs
+such as heart rate and blood pressure, and the lab runs blood tests such as sodium and creatinine.
+Even so, the records have large gaps. We use Set~A of the PhysioNet/Computing in Cardiology
+Challenge 2012 dataset~\cite{silva2012}, available from PhysioNet~\cite{pollard2026}, which holds 4,000 ICU stays. For each stay we keep the
+first 48 hours and 35 variables on an hourly grid, so every patient becomes a table with 48 rows
+(hours) and 35 columns (variables). About 80\% of the cells in these tables are empty.
+
+The gaps are not random. Vital signs are recorded almost every hour, while most lab tests are
+drawn only a few times a day. Some variables are never measured during a stay. At other times,
+many variables go missing together for several hours. So whether a value is missing depends
+strongly on which variable it is and on the time.
+
+\subsection{Why the gaps matter}
+
+Many tools built on ICU data, such as models that predict death in hospital or warn early of
+sepsis, expect a complete table as input. The gaps must therefore be filled first, and the quality
+of that step affects everything built on top of it.
+
+Simple methods are common. \emph{Mean imputation} fills each gap with the average of that variable
+over all training patients. \emph{Forward fill} copies the last value that was measured. Both are
+fast, but both have clear problems. Mean imputation ignores the patient: every patient gets the
+same value. Forward fill ignores trends: if a patient's blood pressure is falling, forward fill
+keeps the old, higher value until the next reading. Neither method uses the other variables, even
+though many of them move together. And neither says how sure it is, so a filled value that is a
+good guess looks exactly like one that is a poor guess.
+
+A useful imputation method for ICU data should therefore (1) use the patient's own values, across
+time and across variables, and (2) give a range of likely values, not only a single guess.
+
+\subsection{Task definition}
+
+For one patient, let $X \in \mathbb{R}^{T \times D}$ be the table of values, with $T = 48$ hours
+and $D = 35$ variables, and let $M \in \{0,1\}^{T \times D}$ be the observation mask:
+$M_{t,d} = 1$ if variable $d$ was measured at hour $t$, and $M_{t,d} = 0$ if it was not. The task
+is to estimate the missing entries of $X$ (where $M_{t,d} = 0$) from the observed ones. We want
+more than one guess for each entry: the model should give a distribution of likely values, so that
+we can report an estimate (the median of the samples) and a range around it.
+
+The true values behind real gaps are never known, so a model cannot be scored on them. We therefore
+take values that were in fact recorded, hide them from the model, and check how close the model's
+estimates come to them. The patients are split into training (70\%), validation (10\%) and test
+(20\%) sets, so the 800 test patients are never seen in training. For each test patient we hide
+10\% of the recorded values, in two ways:
+\begin{itemize}
+  \item \textbf{Random:} the hidden values are scattered at random over the table.
+  \item \textbf{Block:} the hidden values come in 3-hour windows that cover all 35 variables, like
+        a period in which nothing about the patient was recorded.
+\end{itemize}
+The hidden values are chosen once and are the same for every model, so all models are scored on
+exactly the same targets. Each variable is standardized (z-scored) with the mean and standard
+deviation of the training patients. The main metric is the mean absolute error (MAE) between the
+estimates and the hidden values, in these standardized units. This is the metric the CSDI paper
+reports~\cite{tashiro2021}, so our numbers can be compared with its published result.
+
+\subsection{Starting point and research questions}
+
+Our starting point is CSDI~\cite{tashiro2021}, a conditional diffusion model for imputation. CSDI
+learns to turn random noise into values for the gaps, step by step, guided by the values that were
+observed. Running it many times gives many possible fills for the same gaps: their median is the
+estimate, and their spread shows the uncertainty. This meets both needs above. On PhysioNet 2012
+with 10\% of values hidden, CSDI reports an MAE of 0.217, better than earlier deep learning methods
+such as BRITS~\cite{cao2018}.
+
+CSDI treats missingness in a simple way, in two respects:
+\begin{enumerate}
+  \item It receives the missingness mask only as a raw 0/1 input, one entry at a time. Its
+        attention layers can use this input, but no part of the model is built just to read the
+        \emph{pattern} of the gaps, for example that a whole 3-hour block is missing across all
+        variables.
+  \item It tells the model the time only as the hour number (0 to 47). It does not say how long
+        ago each variable was last measured. A heart rate measured one hour ago is a much better
+        guide than one measured ten hours ago, and earlier models such as GRU-D~\cite{che2018} use
+        this \emph{time since last observation} directly.
+\end{enumerate}
+
+This project asks whether addressing these two points makes CSDI more accurate. We set four
+questions:
+\begin{enumerate}
+  \item \textbf{Reproduction.} Can we reproduce CSDI's result on our own data split? We set the bar
+        at an MAE of at most 0.24 with 10\% of values hidden, averaged over at least three seeds,
+        which is within about 10\% of the published 0.217. No extension result counts until the
+        base model passes this bar.
+  \item \textbf{Extension 1: missingness pattern.} Does a learned embedding of the missingness
+        mask, which looks across both time and variables, lower the MAE? We expect it to help most
+        on the block holdout.
+  \item \textbf{Extension 2: time since last observation.} Does an encoding of the hours since each
+        variable was last measured lower the MAE? We expect it to help most on vital signs that
+        change smoothly from hour to hour, such as heart rate and systolic blood pressure.
+  \item \textbf{Cost.} How much extra training and inference time does each change add, for the
+        accuracy it gives?
+\end{enumerate}
+
+Answering these questions fairly is harder than it looks. The gains we hoped for are small, about
+0.01 to 0.02 MAE, and changes of that size can come from chance alone: a different random seed
+changes the starting weights, the order of the training data and the values hidden during training.
+To separate a real effect from this noise, we train the base model and every extension on the same
+five seeds (42 to 46) and compare them seed by seed, as paired differences. An extension counts as
+better only if its paired difference from the base model stays clearly below zero. When an
+extension does not help, we report that as a finding.
+
+% Related Work, Architecture, Evaluation Results and Limitations/Future Scope go here.
+
+\begin{thebibliography}{9}
+
+\bibitem{cao2018}
+W.~Cao, D.~Wang, J.~Li, H.~Zhou, L.~Li, and Y.~Li.
+\newblock BRITS: Bidirectional recurrent imputation for time series.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem{che2018}
+Z.~Che, S.~Purushotham, K.~Cho, D.~Sontag, and Y.~Liu.
+\newblock Recurrent neural networks for multivariate time series with missing values.
+\newblock \emph{Scientific Reports}, 8(1):6085, 2018.
+
+\bibitem{pollard2026}
+T.~Pollard, B.~E. Moody, L.~Lehman, B.~Gow, C.~Fernandes, C.~Xie, A.~Johnson, R.~G. Mark, and
+  T.~Heldt.
+\newblock PhysioNet as a global platform for biomedical research.
+\newblock \emph{Nature Health}, 1(8):792-795, 2026.
+
+\bibitem{silva2012}
+I.~Silva, G.~Moody, D.~J. Scott, L.~A. Celi, and R.~G. Mark.
+\newblock Predicting in-hospital mortality of ICU patients: The PhysioNet/Computing in Cardiology
+  Challenge 2012.
+\newblock \emph{Computing in Cardiology}, 39:245-248, 2012.
+
+\bibitem{tashiro2021}
+Y.~Tashiro, J.~Song, Y.~Song, and S.~Ermon.
+\newblock CSDI: Conditional score-based diffusion models for probabilistic time series imputation.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~34, pages
+  24804-24816, 2021.
+
+\end{thebibliography}
+
+\end{document}
