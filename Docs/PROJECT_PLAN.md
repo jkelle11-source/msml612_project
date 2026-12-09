@@ -176,6 +176,8 @@ Post-hoc, no retraining. Two key decisions ensure its validity:
 
 Report at $1-\alpha = 0.90$: empirical coverage (target ≥ 90%), mean interval width, and coverage stratified by patient missingness rate.
 
+**Outcome (`M9-3`):** run on Ext 1+2 at d_model 64 (seeds 42–46) and 128 (seeds 42–44), both holdouts, calibrating on 1,000 patient-level splits of the 799 scored test patients (400 calibrating). A patient's score is the ⌈0.9m⌉-th smallest of its m held-out scores, and the interval carries the score's guard, $\hat\mu \pm \hat q\,(\hat\sigma + \varepsilon)$ with $\varepsilon = 10^{-6}$, so a value is inside exactly when its score is at most $\hat q$. Patient coverage is 89.9–90.1% on every run, within Monte Carlo error of the 361/401 = 90.02% the method gives; position coverage, the secondary check, is 95.5–96.1%. Against the plain score $|x - \hat\mu|$ at the same coverage, studentizing narrows the interval 22% (random) and 12% (block), and brings the most-missing quartile's coverage from 81.1% to 85.4% (random) and from 85.5% to 90.5% (block). The width target (§6) is not met (`README.md`, Conformal intervals; `results/conformal.md`).
+
 **Gate:** attempt only if the combined model (Ext 1+2) is stable with test MAE ≤ ~0.24 @10% by **end of Week 8 (Nov 25)**. Otherwise cut cleanly — it does not weaken the core project — and redirect that time to per-variable analysis and uncertainty fan plots. **Passed (`M8-3`, decided Nov 26 by all three): go.** Ext 1+2's test MAE @10% is 0.2186 ± 0.0005 over seeds 42–46, every seed under 0.24 (largest 0.2200), every run healthy over its full 200 epochs; `results/conformal_gate.md` holds the evidence and `M9-3`'s Week-9 plan.
 
 ---
@@ -302,6 +304,8 @@ Outcome (M7-2): no extension reached its Δ target. Every confirmatory 95% CI ru
 |---|---|
 | Conformal coverage @ 90% | empirical ≥ 90% (patient-level) |
 | Mean interval width | narrower than 2× full-model RMSE, adaptive by uncertainty |
+
+Outcome (M9-3): coverage met, within Monte Carlo error (89.9–90.1% on every run, against the 90.02% the method gives). Width not met on the random holdout: 1.380 ± 0.008 against 2 × RMSE 1.059 ± 0.045 (Ext 1+2, d_model 64, standardized units). On block it is met over all patients, 2.273 against 6.587, but only because the 12 patients with a known bad value make the RMSE five times what it is without them (2 × RMSE 1.235), so, like M9-1's interaction, it is not asserted. The width does adapt to the posterior's spread: 22% narrower than the plain-score reference on random and 12% on block, at the same coverage.
 
 Two honest notes for the report: (1) expected extension gains (~0.01–0.02) are the same magnitude as CSDI's documented masking sensitivity — which is *why* masking is frozen and seeds are paired; (2) independent reimplementations land ~5% above the paper and say so, so our base near 0.22–0.24 is the documented norm, not a failure.
 
