@@ -137,6 +137,7 @@ def health_check(config, dataset, seed=42, device="cpu", runs_dir=RUNS_DIR, n_st
     return record
 
 def main(argv=None):
+    """The command line: extension 2's mechanical health check (M5-2)."""
     parser = argparse.ArgumentParser(description="Extension 2's mechanical health check (M5-2).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")

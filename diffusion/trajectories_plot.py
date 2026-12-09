@@ -93,6 +93,7 @@ def figure(data, record=None):
     return fig
 
 def main(argv=None):
+    """The command line: M7-3's trajectory figure."""
     parser = argparse.ArgumentParser(description="M7-3's trajectory figure.")
     parser.add_argument("--data", type=Path, default=OUT / "trajectories.npz")
     parser.add_argument("--out", type=Path, default=OUT)

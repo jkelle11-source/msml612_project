@@ -72,6 +72,7 @@ def time_gaps(mask):
     return torch.stack(gaps, dim=1)
 
 def masked_l1(pred, truth, mask):
+    """Mean absolute error over the entries where ``mask`` is 1."""
     return ((pred - truth).abs() * mask).sum() / (mask.sum() + 1e-5)
 
 class TemporalDecay(nn.Module):
@@ -80,6 +81,7 @@ class TemporalDecay(nn.Module):
     Initialized as the original code does: uniform in ±1/√n_out, weights and bias."""
 
     def __init__(self, n_in, n_out, diagonal):
+        """A learned decay ``exp(-relu(W gaps + b))``; ``diagonal`` keeps each feature's own gap only."""
         super().__init__()
         self.linear = nn.Linear(n_in, n_out)
         bound = 1 / n_out ** 0.5
@@ -88,17 +90,20 @@ class TemporalDecay(nn.Module):
         self.register_buffer("keep", torch.eye(n_in) if diagonal else torch.ones(n_out, n_in))
 
     def forward(self, gaps):
+        """The decay factors for ``gaps`` (hours since each feature was last seen), between 0 and 1."""
         return torch.exp(-F.relu(F.linear(gaps, self.linear.weight * self.keep, self.linear.bias)))
 
 class FeatureRegression(nn.Module):
     """``ẑ = W x + b`` with W's diagonal zeroed, so a variable is never guessed from itself (eq. 7)."""
 
     def __init__(self, n_features):
+        """A linear map from all features to each feature, with the diagonal masked out."""
         super().__init__()
         self.linear = nn.Linear(n_features, n_features)
         self.register_buffer("off_diagonal", 1 - torch.eye(n_features))
 
     def forward(self, x):
+        """Estimate each feature from the other features at the same step."""
         return F.linear(x, self.linear.weight * self.off_diagonal, self.linear.bias)
 
 class RITS(nn.Module):
@@ -106,6 +111,9 @@ class RITS(nn.Module):
     loss: the three guesses' masked L1, summed over the hours, as in the original code."""
 
     def __init__(self, n_features, hidden):
+        """One direction of BRITS: decays, history and feature regressions, their mix, and the LSTM
+        cell.
+        """
         super().__init__()
         self.hidden = hidden
         self.decay_h = TemporalDecay(n_features, hidden, diagonal=False)
@@ -116,6 +124,9 @@ class RITS(nn.Module):
         self.cell = nn.LSTMCell(2 * n_features, hidden)
 
     def forward(self, values, mask):
+        """Run through time on ``values`` and ``mask`` ``(B, T, D)``: returns the imputed series and
+        the reconstruction loss on the observed values.
+        """
         gaps = time_gaps(mask)
         h = c = values.new_zeros(len(values), self.hidden)
         loss, filled = 0.0, []
@@ -139,11 +150,13 @@ class BRITS(nn.Module):
     ``mask == 0`` are zeroed first, so whatever they hold (a held-out value, NaN) is never read."""
 
     def __init__(self, n_features=35, hidden=HIDDEN, impute_weight=IMPUTE_WEIGHT, consistency=CONSISTENCY):
+        """A forward and a backward ``RITS``, with the imputation and consistency loss weights."""
         super().__init__()
         self.forwards, self.backwards = RITS(n_features, hidden), RITS(n_features, hidden)
         self.impute_weight, self.consistency = impute_weight, consistency
 
     def forward(self, values, mask):
+        """Impute ``values`` with both directions: returns their mean and the combined loss."""
         values = torch.where(mask == 1, values, torch.zeros_like(values))
         ahead, loss_ahead = self.forwards(values, mask)
         behind, loss_behind = self.backwards(values.flip(1), mask.flip(1))
@@ -247,6 +260,7 @@ def run_seeds(dataset, seeds, device, max_epochs=MAX_EPOCHS, wandb_mode=None, lo
             # They are under brits/, apart from CSDI's keys too: its epoch/loss_mean is a different
             # loss on a different step axis, and a shared key would put both in one panel.
             def on_epoch_end(row):
+                """Log one epoch's loss and validation MAE to wandb and the console."""
                 run.log({"brits/loss": row["loss"], "brits/val_mae": row["val_mae"], "epoch": row["epoch"]},
                         step=row["epoch"])
                 log(f"brits seed {seed}  epoch {row['epoch'] + 1}  loss {row['loss']:.4f}  val MAE {row['val_mae']:.4f}")
@@ -259,6 +273,7 @@ def run_seeds(dataset, seeds, device, max_epochs=MAX_EPOCHS, wandb_mode=None, lo
             "per_seed": per_seed, "mean_se": mean_se([s["scores"] for s in per_seed.values()])}
 
 def main(argv=None):
+    """The command line: train and score BRITS, the learned baseline (M3-3)."""
     from data.physionet import load_dataset
     from diffusion.run import pick_device
 

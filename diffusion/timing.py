@@ -138,6 +138,7 @@ def record_name(record):
     return f"{name}_tf32" if record["tf32"] else name
 
 def main(argv=None):
+    """The command line: time training and scoring on this GPU, for M6-2's pick of the paired GPU."""
     parser = argparse.ArgumentParser(description="Time training and scoring on this GPU, for M6-2's pick of the paired GPU.")
     parser.add_argument("--tf32", action="store_true", help="time with TF32 on (an L4 or A100; the T4 has none)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

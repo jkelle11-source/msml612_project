@@ -30,6 +30,10 @@ class MissingnessEncoder(nn.Module):
     """
 
     def __init__(self, n_features, n_timesteps, d_model, n_heads=2, n_layers=2, blind=False):
+        """Build the encoder: per-token input projection, feature and hour embeddings, ``n_layers``
+        pairs of temporal and feature attention layers, and the output gate at 0. ``blind`` gives it
+        an all-ones mask.
+        """
         super().__init__()
         self.blind = blind
         self.input_proj = nn.Linear(1, d_model)                 # one token per (hour, feature)
@@ -44,6 +48,7 @@ class MissingnessEncoder(nn.Module):
         self.gate = nn.Parameter(torch.zeros(()))   # starts closed: Ext 1 starts as base
 
     def forward(self, mask):                    # mask: (B, T, D) float
+        """Embed the conditioning ``mask`` ``(B, T, D)``: returns ``gate * x``, ``(B, T, D, d_model)``."""
         B, T, D = mask.shape
         if self.blind:
             mask = torch.ones_like(mask)        # Ext 1-blind: no mask information gets in

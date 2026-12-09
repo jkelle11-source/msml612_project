@@ -27,13 +27,16 @@ SERIES, INK, MUTED, GRID = "#2a78d6", "#1f1f1e", "#5f5e59", "#e6e5e0"
 LABEL_OFFSETS = {"RespRate": (-30, -17), "MAP": (6, -11)}        # points, so neighbouring labels don't collide
 
 def label(name, row):
+    """A variable's name with † if untrusted and ‡ if it has few targets."""
     return name + ("†" if "untrusted" in row["flags"] else "") + ("‡" if "few targets" in row["flags"] else "")
 
 def relative(row, key):
+    """Contrast ``key``'s relative Δ and its SE, in percent, and whether it is SE-separated."""
     c = row["contrasts"][key]
     return 100 * c["relative"], 100 * c["relative_se"], c["se_separated"]
 
 def style(ax):
+    """The house style for an axis: muted spines and ticks, light grid behind."""
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
@@ -42,6 +45,7 @@ def style(ax):
     ax.set_axisbelow(True)
 
 def deltas(record):
+    """Figure: every variable's relative Δ ± SE, for the best variant and for Ext 2."""
     rows = record["variables"]
     order = sorted(rows, key=lambda n: rows[n]["contrasts"]["best"]["relative"])
     y = np.arange(len(order))[::-1]
@@ -70,6 +74,7 @@ def deltas(record):
     return fig
 
 def autocorrelation(record):
+    """Figure: Ext 2's relative Δ against each variable's lag-1 autocorrelation."""
     rows, h = record["variables"], record["hypothesis"]
     fig, ax = plt.subplots(figsize=(6.5, 4.5), constrained_layout=True)
     for name in h["variables"]:
@@ -91,6 +96,7 @@ def autocorrelation(record):
     return fig
 
 def main(argv=None):
+    """The command line: M9-2's figures."""
     parser = argparse.ArgumentParser(description="M9-2's figures.")
     parser.add_argument("--data", type=Path, default=OUT / "per_variable.json")
     parser.add_argument("--out", type=Path, default=OUT)

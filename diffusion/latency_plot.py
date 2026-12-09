@@ -29,6 +29,7 @@ SERIES, INK, MUTED, GRID = "#2a78d6", "#1f1f1e", "#5f5e59", "#e6e5e0"
 TITLES = {"size": "Model size: the variants and d_model", "steps": "Diffusion steps T (Ext 1+2, d_model 64)"}
 
 def style(ax):
+    """The house style for an axis: muted spines and ticks, light grid behind."""
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
@@ -46,6 +47,7 @@ def spread(ys, gap):
     return [y + shift for y in placed]
 
 def panel(ax, found, x_max):
+    """One panel: each setting's test MAE ± SE against its inference time per patient."""
     lows = [r["mae"]["mean"] - r["mae"]["se"] for r in found]
     highs = [r["mae"]["mean"] + r["mae"]["se"] for r in found]
     pad = 0.15 * (max(highs) - min(lows))
@@ -85,6 +87,7 @@ def panel(ax, found, x_max):
     ax.set_ylabel(f"Test MAE at 10%, {READS[found[0]['mae']['read']]}", color=MUTED, fontsize=8.5)
 
 def figure(found, latency):
+    """The figure: the size panel (variants and d_model) beside the steps panel (T)."""
     m, p = latency["machine"], latency["protocol"]
     x_max = 1.12 * max(r["iqr_per_patient"][1] for r in found)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), sharex=True, constrained_layout=True)
@@ -102,6 +105,7 @@ def figure(found, latency):
     return fig
 
 def main(argv=None):
+    """The command line: M8-2's MAE-vs-inference-time figure."""
     parser = argparse.ArgumentParser(description="M8-2's MAE-vs-inference-time figure.")
     parser.add_argument("--latency", type=Path, default=LATENCY)
     parser.add_argument("--sweep", type=Path, default=SWEEP)

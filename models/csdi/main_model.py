@@ -11,13 +11,26 @@ from ..time_encoding import tslo    # ADAPTED (M5-1)
 # drawn on CPU and moved, since a CPU generator cannot draw on the GPU; that also makes the
 # stream the same on every device. With None this is upstream's call.
 def randn_like(tensor, generator=None):
+    """Standard normal noise shaped like ``tensor``: from ``generator`` if given, drawn on the CPU and
+    moved to the tensor's device, else from the global RNG as upstream draws it (M2-1).
+    """
     if generator is None:
         return torch.randn_like(tensor)
     return torch.randn(tensor.shape, generator=generator, dtype=tensor.dtype).to(tensor.device)
 
 
 class CSDI_base(nn.Module):
+    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+
+    The CSDI model. The noise schedule, forward noising and the masked noise-prediction loss for
+    training, and the reverse sampler for imputation, around the ``diff_CSDI`` denoiser. Adapted: an
+    external training mask and private generators (M2-1), and the two extension hooks (M2-2, M4-2,
+    M5-1).
+    """
     def __init__(self, target_dim, config, device):
+        """Build the side-information embeddings, the denoiser and the noise schedule from upstream's
+        config layout, for ``target_dim`` features.
+        """
         super().__init__()
         self.device = device
         self.target_dim = target_dim
@@ -69,6 +82,9 @@ class CSDI_base(nn.Module):
     # which still marks the held-out targets (README, input-hook contract). cond_mask is
     # (B,K,L) here; the encoder takes and returns our (B,T,D) order.
     def get_mask_emb(self, cond_mask):
+        """Ext 1's embedding of the conditioning mask, ``(B, L, K, channels)``, or None without the
+        encoder.
+        """
         if self.mask_encoder is None:
             return None
         return self.mask_encoder(cond_mask.permute(0, 2, 1))  # (B,L,K,channels)
@@ -77,12 +93,16 @@ class CSDI_base(nn.Module):
     # which still marks the held-out targets (README, input-hook contract). cond_mask is
     # (B,K,L) here; the encoder takes and returns our (B,T,D) order.
     def get_time_enc(self, cond_mask):
+        """Ext 2's encoding of each value's TSLO, computed from the conditioning mask so held-out
+        targets count as unrecorded (M5-1), or None without the encoder.
+        """
         if self.time_encoder is None:
             return None
         delta = tslo(cond_mask.permute(0, 2, 1))
         return self.time_encoder(delta)  # (B,L,K,channels)
 
     def time_embedding(self, pos, d_model=128):
+        """Sinusoidal embedding of the time points ``pos`` ``(B, L)``, ``d_model`` wide."""
         pe = torch.zeros(pos.shape[0], pos.shape[1], d_model).to(self.device)
         position = pos.unsqueeze(2)
         div_term = 1 / torch.pow(
@@ -93,6 +113,9 @@ class CSDI_base(nn.Module):
         return pe
 
     def get_randmask(self, observed_mask):
+        """Upstream's random training split from the global RNGs; our runs use ``eval.TrainMasker``
+        instead (M2-1).
+        """
         rand_for_mask = torch.rand_like(observed_mask) * observed_mask
         rand_for_mask = rand_for_mask.reshape(len(rand_for_mask), -1)
         for i in range(len(observed_mask)):
@@ -104,6 +127,9 @@ class CSDI_base(nn.Module):
         return cond_mask
 
     def get_hist_mask(self, observed_mask, for_pattern_mask=None):
+        """Upstream's historical-pattern training split (and its mix with ``get_randmask``); unused
+        here.
+        """
         if for_pattern_mask is None:
             for_pattern_mask = observed_mask
         if self.target_strategy == "mix":
@@ -119,10 +145,14 @@ class CSDI_base(nn.Module):
         return cond_mask
 
     def get_test_pattern_mask(self, observed_mask, test_pattern_mask):
+        """Upstream: the observed values a test pattern leaves visible; unused here."""
         return observed_mask * test_pattern_mask
 
 
     def get_side_info(self, observed_tp, cond_mask):
+        """The denoiser's side information ``(B, *, K, L)``: time and feature embeddings, plus the
+        conditioning mask for a conditional model.
+        """
         B, K, L = cond_mask.shape
 
         time_embed = self.time_embedding(observed_tp, self.emb_time_dim)  # (B,L,emb)
@@ -145,6 +175,7 @@ class CSDI_base(nn.Module):
         self, observed_data, cond_mask, observed_mask, side_info, is_train, generator=None,  # ADAPTED (M2-1)
         mask_emb=None, time_enc=None,  # ADAPTED (M2-2): input hooks, handed to calc_loss
     ):
+        """Validation loss: the mean of ``calc_loss`` over every diffusion step."""
         loss_sum = 0
         for t in range(self.num_steps):  # calculate loss for all t
             loss = self.calc_loss(
@@ -158,6 +189,9 @@ class CSDI_base(nn.Module):
         self, observed_data, cond_mask, observed_mask, side_info, is_train, set_t=-1, generator=None,  # ADAPTED (M2-1)
         mask_emb=None, time_enc=None,  # ADAPTED (M2-2): input hooks, handed to the denoiser
     ):
+        """Masked noise-prediction loss: noise the data at a step (random in training, ``set_t`` in
+        validation), predict the noise, and average the squared error over the target values only.
+        """
         B, K, L = observed_data.shape
         if is_train != 1:  # for validation
             t = (torch.ones(B) * set_t).long().to(self.device)
@@ -178,6 +212,9 @@ class CSDI_base(nn.Module):
         return loss
 
     def set_input_to_diffmodel(self, noisy_data, observed_data, cond_mask):
+        """The denoiser's input: conditioning values and noisy targets as two channels ``(B, 2, K, L)``
+        (the noisy data alone for an unconditional model).
+        """
         if self.is_unconditional == True:
             total_input = noisy_data.unsqueeze(1)  # (B,1,K,L)
         else:
@@ -189,6 +226,9 @@ class CSDI_base(nn.Module):
 
     def impute(self, observed_data, cond_mask, side_info, n_samples, generator=None,  # ADAPTED (M2-1)
                mask_emb=None, time_enc=None):  # ADAPTED (M2-2): input hooks, handed to every reverse step
+        """The reverse sampler, ``n_samples`` times: from noise at the targets, ``num_steps`` denoising
+        steps each. Returns ``(B, n_samples, K, L)``.
+        """
         B, K, L = observed_data.shape
 
         imputed_samples = torch.zeros(B, n_samples, K, L).to(self.device)
@@ -232,6 +272,9 @@ class CSDI_base(nn.Module):
         return imputed_samples
 
     def forward(self, batch, is_train=1, generator=None):  # ADAPTED (M2-1): generator, see randn_like
+        """Training (``is_train`` 1) or validation loss for ``batch``; with the ``external`` strategy
+        the conditioning mask is ``batch['gt_mask']``, ``eval.TrainMasker``'s split (M2-1).
+        """
         (
             observed_data,
             observed_mask,
@@ -262,6 +305,11 @@ class CSDI_base(nn.Module):
                          mask_emb=mask_emb, time_enc=time_enc)  # ADAPTED (M4-2, M5-1)
 
     def evaluate(self, batch, n_samples, generator=None):  # ADAPTED (M2-1): generator, see randn_like
+        """Impute ``batch`` ``n_samples`` times with ``gt_mask`` as the conditioning mask.
+
+        Returns the samples ``(B, n_samples, K, L)``, the observed data, the target mask, the
+        observed mask and the time points.
+        """
         (
             observed_data,
             observed_mask,
@@ -288,10 +336,16 @@ class CSDI_base(nn.Module):
 
 
 class CSDI_PM25(CSDI_base):
+    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+
+    The model for the PM2.5 air-quality data; unused here.
+    """
     def __init__(self, config, device, target_dim=36):
+        """``target_dim`` stations (36)."""
         super(CSDI_PM25, self).__init__(target_dim, config, device)
 
     def process_data(self, batch):
+        """Move a PM2.5 batch to the device in upstream's ``(B, K, L)`` layout."""
         observed_data = batch["observed_data"].to(self.device).float()
         observed_mask = batch["observed_mask"].to(self.device).float()
         observed_tp = batch["timepoints"].to(self.device).float()
@@ -315,10 +369,20 @@ class CSDI_PM25(CSDI_base):
 
 
 class CSDI_Physio(CSDI_base):
+    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+
+    The model for PhysioNet 2012, which every variant builds (``models.build.build_model``).
+    """
     def __init__(self, config, device, target_dim=35):
+        """``target_dim`` features (35)."""
         super(CSDI_Physio, self).__init__(target_dim, config, device)
 
     def process_data(self, batch):
+        """Move ``batch`` to the device as floats in upstream's ``(B, K, L)`` layout.
+
+        Returns the observed data, observed mask, time points, ``gt_mask`` (the conditioning mask),
+        the pattern mask and the cut lengths (all 0).
+        """
         observed_data = batch["observed_data"].to(self.device).float()
         observed_mask = batch["observed_mask"].to(self.device).float()
         observed_tp = batch["timepoints"].to(self.device).float()
@@ -343,12 +407,18 @@ class CSDI_Physio(CSDI_base):
 
 
 class CSDI_Forecasting(CSDI_base):
+    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+
+    The forecasting model; unused here.
+    """
     def __init__(self, config, device, target_dim):
+        """``target_dim`` features, of which training samples ``num_sample_features``."""
         super(CSDI_Forecasting, self).__init__(target_dim, config, device)
         self.target_dim_base = target_dim
         self.num_sample_features = config["model"]["num_sample_features"]
 
     def process_data(self, batch):
+        """Move a forecasting batch to the device in upstream's layout, with each feature's id."""
         observed_data = batch["observed_data"].to(self.device).float()
         observed_mask = batch["observed_mask"].to(self.device).float()
         observed_tp = batch["timepoints"].to(self.device).float()
@@ -374,6 +444,7 @@ class CSDI_Forecasting(CSDI_base):
         )        
 
     def sample_features(self,observed_data, observed_mask,feature_id,gt_mask):
+        """Keep a random ``num_sample_features`` of the features of each training sample."""
         size = self.num_sample_features
         self.target_dim = size
         extracted_data = []
@@ -396,6 +467,7 @@ class CSDI_Forecasting(CSDI_base):
 
 
     def get_side_info(self, observed_tp, cond_mask,feature_id=None):
+        """``CSDI_base.get_side_info`` with feature embeddings by feature id."""
         B, K, L = cond_mask.shape
 
         time_embed = self.time_embedding(observed_tp, self.emb_time_dim)  # (B,L,emb)
@@ -418,6 +490,7 @@ class CSDI_Forecasting(CSDI_base):
         return side_info
 
     def forward(self, batch, is_train=1):
+        """Training or validation loss for a forecasting batch."""
         (
             observed_data,
             observed_mask,
@@ -450,6 +523,7 @@ class CSDI_Forecasting(CSDI_base):
 
 
     def evaluate(self, batch, n_samples):
+        """Forecast ``batch`` ``n_samples`` times."""
         (
             observed_data,
             observed_mask,

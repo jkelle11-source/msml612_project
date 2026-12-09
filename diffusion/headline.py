@@ -486,6 +486,7 @@ def without_by_contrast(record):
     return found
 
 def main(argv=None):
+    """The command line: the headline table: mean ± SE and paired Δ ± SE (M7-2)."""
     parser = argparse.ArgumentParser(description="The headline table: mean ± SE and paired Δ ± SE (M7-2).")
     parser.add_argument("--store", type=Path, default=RESULTS / "sweep.json")
     parser.add_argument("--manifest", type=Path, default=RESULTS / "sweep_manifest.json")

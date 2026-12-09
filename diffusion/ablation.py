@@ -106,6 +106,9 @@ def ablate(config, dataset, out, study, tag, device, seeds=SEEDS, paired=True, w
     return run_dirs
 
 def main(argv=None):
+    """The command line: train and score one of M8-1's ablation studies, going on where a session
+    stopped.
+    """
     parser = argparse.ArgumentParser(description="Train and score one of M8-1's ablation studies, going on where a "
                                                  "session stopped.")
     parser.add_argument("--study", required=True, choices=list(STUDIES))

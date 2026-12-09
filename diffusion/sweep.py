@@ -76,6 +76,7 @@ def cells(config, regimes=None, variants=None, seeds=None):
     seeds = seeds or config["protocol"]["run_seeds"]
 
     def chosen(regime):                                         # the regime's variants to run
+        """The variants of ``regime`` to run: all the plan's, or those asked for."""
         if variants is None:
             return plan[regime]
         return variants if regimes else [variant for variant in variants if variant in plan[regime]]
@@ -146,6 +147,7 @@ def final_scoring(run_dir, holdout, fraction, protocol, paired):
     return scores if frozen and scores["model_sha256"] == sha256(run_dir / "model.pt") else None
 
 def sha256(path):
+    """SHA-256 of a file's bytes, as hex."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 def check_pairing(out, config, regime, seed):
@@ -185,6 +187,7 @@ def sweep(config, dataset, out, tag, device, todo, holdouts, epochs=None, paired
         log(f"[{i}/{len(todo)}] {run_dir.name}")
 
         def indented(line):
+            """Log ``line`` indented under its cell."""
             log(f"  {line}")
 
         if (run_dir / "summary.json").exists():
@@ -222,6 +225,7 @@ def reproduces(run_dir, other_dir):
     differ = [name for name in ("history.jsonl", "model.pt") if sha256(a / name) != sha256(b / name)]
 
     def curve(folder):
+        """A run's training curve without its timings, for an exact comparison."""
         return [{k: v for k, v in row.items() if not k.endswith("seconds")}
                 for row in json.loads((folder / "curve.json").read_text())]
 
@@ -251,6 +255,9 @@ def compare(out, other, config, todo, log=print):
     return found
 
 def main(argv=None):
+    """The command line: train and score the paired sweep's cells, going on where a session stopped
+    (M6-2).
+    """
     parser = argparse.ArgumentParser(description="Train and score the paired sweep's cells, going on where a "
                                                  "session stopped (M6-2).")
     parser.add_argument("--tag", help="the wandb tag the results store collects the runs by, e.g. dry-run or "
