@@ -127,6 +127,7 @@ def lag_changes(draws, truth, visible, observed, lags=LAGS):
     where both hours were charted. A lag with no such pair gets ``None``.
     """
     def mean(x):
+        """Mean of ``x`` to 3 decimals, or None if empty."""
         return round(float(x.mean()), 3) if x.size else None
 
     median = median_imputation(draws)
@@ -179,6 +180,7 @@ def trajectories(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, lo
                "linear_interpolation": linear_interpolation(values, cond)}
 
     def at(x):                                                      # the five patients, three variables
+        """``x`` at the five patients and three variables."""
         return x[rows][..., columns]
 
     # The sampler generates only what was hidden from it: at the visible values its output is
@@ -187,6 +189,7 @@ def trajectories(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, lo
     visible, truth = at(cond).astype(bool), raw(at(values), mean, std)
 
     def imputed(z):
+        """Visible values as recorded, the rest from ``z`` in raw units."""
         return np.where(visible, truth, raw(z, mean, std))
 
     arrays = {
@@ -206,6 +209,7 @@ def trajectories(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, lo
     }
 
     def panel_mae(guess):                                           # (5, 3): each panel's held-out values
+        """Each panel's MAE over its held-out values, ``(5, 3)``."""
         err = np.abs(guess - arrays["truth"]) * arrays["held_out"]
         return (err.sum(axis=1) / arrays["held_out"].sum(axis=1)).round(3).tolist()
 
@@ -272,6 +276,7 @@ def draw_check(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, log=
     }
 
 def main(argv=None):
+    """The command line: the data behind M7-3's trajectory plots."""
     parser = argparse.ArgumentParser(description="The data behind M7-3's trajectory plots.")
     parser.add_argument("--variant", default="ext1+2",
                         help="the variant to read; PROJECT_PLAN §3.5 picks ext1+2. Its runs must be in --sweep")

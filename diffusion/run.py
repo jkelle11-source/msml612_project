@@ -82,6 +82,7 @@ SPIKE_FACTOR = 10.0
 COLLAPSE_LOSS = 1.0e-3      # noise-prediction MSE this low means the targets are being leaked or skipped
 
 def pick_device(name="auto"):
+    """``name`` itself, or for ``auto`` the first of CUDA, MPS and the CPU that is available."""
     if name != "auto":
         return name
     return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
@@ -318,6 +319,7 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
     clock = {"start": time.time()}
 
     def validated(epoch):                       # every every_n_epochs epochs, and the last
+        """Whether ``epoch`` gets a validation pass: every ``every_n_epochs`` epochs, and the last."""
         return (epoch + 1) % validation["every_n_epochs"] == 0 or epoch + 1 == epochs
 
     # Pairing hashes (M6-2): the starting weights, then what each paired stream gives every epoch as
@@ -333,9 +335,13 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
                          **same_wandb_run)
 
     def on_start(weights):                                      # as built, before any update
+        """Record the weights' hashes as built, before any update."""
         init.update(weight_hashes(weights))
 
     def on_batch(epoch, values, mask, cond_mask, diffusion_state):
+        """Fold one batch's data order, training mask and diffusion-generator state into the epoch's
+        hashes.
+        """
         if not epoch_streams:
             epoch_streams.update({stream: hashlib.sha256() for stream in PAIRED_STREAMS})
         epoch_streams["data_order"].update(values.numpy().tobytes())
@@ -346,11 +352,13 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
         epoch_streams["diffusion"].update(diffusion_state.numpy().tobytes())
 
     def on_step_end(record):
+        """Keep one step's record and log its loss, gradient norm and learning rate."""
         history.append(record)
         tracker.log({"train/loss": record["loss"], "train/grad_norm": record["grad_norm"],
                      "train/lr": record["lr"], "epoch": record["epoch"]}, step=len(history) - 1)
 
     def on_epoch_end(epoch, model):
+        """Write the epoch's steps and summary row, validate when due, and log it."""
         rows = [r for r in history if r["epoch"] == epoch]
         with open(out_dir / "history.jsonl", "a") as f:
             f.writelines(json.dumps(r) + "\n" for r in rows)
@@ -380,6 +388,7 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
         clock["start"] = time.time()
 
     def on_checkpoint(state):                       # after on_epoch_end, so the files hold the epoch too
+        """Save a resumable checkpoint after a validated epoch (never after the last)."""
         # Only after a validated epoch, with model.pt (a tenth of the Drive uploads of every epoch), and
         # never after the last (see the docstring). steps: how far history.jsonl must reach to resume.
         if not validated(state["epoch"]) or state["epoch"] + 1 == epochs:
@@ -428,6 +437,7 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
     return model, summary
 
 def main(argv=None):
+    """The command line: train one CSDI variant from the config and a seed (M3-1)."""
     parser = argparse.ArgumentParser(description="Train one CSDI variant from the config and a seed (M3-1).")
     parser.add_argument("--seed", type=int, required=True, help="run seed, e.g. 42 (protocol.run_seeds)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

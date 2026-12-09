@@ -39,6 +39,10 @@ class RunStreams:
     """
 
     def __init__(self, run_seed, strategy="random", window=None):
+        """A run's three paired streams, each seeded from ``run_seed`` by name (``derive_seed``): the
+        data order, ``TrainMasker``'s split (``strategy``, ``window``) and the diffusion timesteps
+        and noise.
+        """
         self.run_seed = run_seed
         self.data_order = torch.Generator().manual_seed(derive_seed(run_seed, "data_order"))
         self.train_masker = TrainMasker(derive_seed(run_seed, "train_mask"), strategy, window)

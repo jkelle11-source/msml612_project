@@ -151,6 +151,7 @@ def draw_posterior(run_dir, dataset, device, holdout="random", fraction=None, sp
     return record
 
 def main(argv=None):
+    """The command line: keep each held-out position's posterior mean and spread (M9-3)."""
     parser = argparse.ArgumentParser(description="Keep each held-out position's posterior mean and spread (M9-3).")
     parser.add_argument("run_dirs", type=Path, nargs="+", help="finished run folders, e.g. outputs/sweep/ext1+2_random_seed42")
     parser.add_argument("--holdouts", nargs="+", choices=HOLDOUTS, default=["random", "block"])
