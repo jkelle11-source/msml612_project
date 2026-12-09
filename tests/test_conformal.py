@@ -302,6 +302,7 @@ def entry(seed, coverage, d_model=64, holdout="random"):
     summary = {m: {"mean": coverage, "p5": coverage - 0.01, "p95": coverage + 0.01}
                for m in ("patient_coverage", "patient_coverage_max", "position_coverage", "mean_width", "qhat", "qhat_max")}
     return {"seed": seed, "d_model": d_model, "holdout": holdout, "summary": summary, "rmse_of_mean": 0.5,
+            "rmse_of_mean_without_bad_value_patients": 0.4, "n_bad_value_patients": 12,
             "n_scored": 799, "n_cal": 400, "settings": {"n_splits": 1000},
             "missingness_cuts": [0.782, 0.802, 0.823],
             "group_coverage": [{"mean": coverage}] * 4,
@@ -318,7 +319,8 @@ def test_the_report_gives_each_seed_and_the_mean_and_se_over_seeds():
     one_seed = md.split("## d_model 128, random holdout")[1]
     assert "Mean ± SE" not in one_seed                                          # one seed has no SE
     # the plain width beside the width (0.900 and 1.900 for seed 42), and its quartile row
-    assert "| 0.900 [0.890, 0.910] | 1.900 [1.890, 1.910] |" in md
+    assert "| 0.900 [0.890, 0.910] | 1.900 [1.890, 1.910] | 1.000 / 0.800 |" in md   # 2 x RMSE, all / without bad values
+    assert "| 1.000 ± 0.000 / 0.800 ± 0.000 |" in md                               # its mean ± SE over the two seeds
     assert "| Plain | 81.0% | 81.0% | 81.0% | 81.0% |" in md                   # d_model 64: mean of 0.80 and 0.82
     assert "| Plain | 78.0% | 78.0% | 78.0% | 78.0% |" in md                   # d_model 128: its one seed's 0.78
 
@@ -333,3 +335,25 @@ def test_the_command_writes_both_files(tmp_path, dataset):
     assert [(e["seed"], e["holdout"]) for e in entries] == [(42, "random"), (42, "block"), (43, "random"), (43, "block")]
     md = out.with_suffix(".md").read_text()
     assert "## d_model 64, random holdout" in md and "## d_model 64, block holdout" in md
+
+def test_the_width_target_is_also_read_without_the_bad_value_patients(tmp_path, dataset, monkeypatch):
+    rng = np.random.default_rng(4)
+    run_dir = fake_run(tmp_path, dataset, {"random": 0.0})
+    values = dataset["values"][dataset["test_idx"]]
+    target = holdout_target(dataset, "random")
+    mean = (values + rng.normal(size=values.shape)).astype(np.float32)
+    np.savez(run_dir / "posterior_test_random_0.1.npz", mean=mean, std=np.ones(values.shape, np.float32))
+    bad = np.zeros(len(values), bool)
+    bad[[2, 5]] = True                                       # two patients with a known bad value
+    monkeypatch.setattr("diffusion.conformal.bad_value_patients", lambda data: bad)
+    entry = conformal_run(run_dir, dataset, "random", n_cal=3, n_splits=2, alpha=0.5)
+    # independently: the RMSE of mu over every held-out value, then over those of the other patients
+    errors = (mean.astype(np.float64) - values)[target]
+    keep = np.repeat(~bad, target.sum(axis=(1, 2)))
+    assert entry["rmse_of_mean"] == pytest.approx(np.sqrt(np.mean(errors ** 2)))
+    assert entry["rmse_of_mean_without_bad_value_patients"] == pytest.approx(np.sqrt(np.mean(errors[keep] ** 2)))
+    assert entry["n_bad_value_patients"] == 2
+    monkeypatch.setattr("diffusion.conformal.bad_value_patients", lambda data: np.ones(len(values), bool))
+    entry = conformal_run(run_dir, dataset, "random", n_cal=3, n_splits=2, alpha=0.5)
+    assert entry["rmse_of_mean_without_bad_value_patients"] is None               # nobody left: no number, no crash
+    assert "/ – |" in report([entry])

@@ -17,7 +17,9 @@ PROJECT_PLAN §4.3, with the choices settled in M9-3 (Dec 8):
   splits drawn from ``SPLIT_SEED``, the same splits for every run and holdout. Each holdout is
   calibrated on its own targets: random and block gaps are not exchangeable with each other.
 - **Report:** patient-level coverage (the guarantee, target >= 90%), the max rule's, position-level
-  coverage (secondary), mean interval width beside 2 x the RMSE of mu (§6's width target), each as
+  coverage (secondary), mean interval width beside 2 x the RMSE of mu (§6's width target; also without
+  the test patients whose record holds a known bad value, §3.5's second read, since a bad value hidden
+  in a block window inflates the block holdout's RMSE several-fold, as seed 42 showed), each as
   the mean over splits with its 5th-95th percentiles; and patient coverage by missingness quartile.
   Beside them, a reference: the same recipe and splits with the plain score |x - mu| (sigma left
   out), whose width at the same guarantee shows what the spread buys (added Dec 8, before the
@@ -40,6 +42,7 @@ import numpy as np
 import yaml
 
 from data.physionet import load_dataset
+from diffusion.headline import bad_value_patients
 from diffusion.run import CONFIG_PATH, DATASET_PATH
 from diffusion.score import HOLDOUTS, holdout_masker, scores_name
 from eval import masked_rmse
@@ -116,6 +119,8 @@ def conformal_run(run_dir, dataset, holdout="random", config_path=CONFIG_PATH, n
     if mean.shape != values.shape:
         raise ValueError(f"{run_dir.name}'s posterior has shape {mean.shape}, the test split {values.shape}")
 
+    bad = bad_value_patients(dataset)                # (N_test,): a known bad value anywhere in the record
+    clean = target & ~bad[:, None, None]
     scores = studentized_scores(values, mean, std, eps)
     rule = patient_scores(scores, target, rule="quantile", level=level)
     most = patient_scores(scores, target, rule="max")
@@ -150,6 +155,10 @@ def conformal_run(run_dir, dataset, holdout="random", config_path=CONFIG_PATH, n
         "n_targets": int(target[scored].sum()),
         "settings": {"alpha": alpha, "level": level, "eps": eps, "n_splits": n_splits, "split_seed": seed},
         "rmse_of_mean": masked_rmse(mean, values, target),
+        # §6's width target again without the test patients whose record holds a known bad value (§3.5's
+        # second read, settled in M9-3 after seed 42's block RMSE came out at 3.3): the verdict stays on all
+        "rmse_of_mean_without_bad_value_patients": (masked_rmse(mean, values, clean) if clean.any() else None),
+        "n_bad_value_patients": int(bad.sum()),
         "missingness_cuts": [float(c) for c in cuts],
         "summary": {metric: summarize([r[metric] for r in results]) for metric in METRICS},
         "group_coverage": [summarize(group_coverage[:, g]) for g in range(N_GROUPS)],
@@ -160,7 +169,12 @@ def conformal_run(run_dir, dataset, holdout="random", config_path=CONFIG_PATH, n
     }
 
 def _pct(x):
+    """A share as a percentage with one decimal; a dash for None or NaN."""
     return "–" if x is None or np.isnan(x) else f"{100 * x:.1f}%"
+
+def _twice(rmse):
+    """2 x an RMSE to 3 decimals; a dash for None (no held-out value left once bad-value patients are dropped)."""
+    return "–" if rmse is None else f"{2 * rmse:.3f}"
 
 def _group_mean(group_lists, g):
     """Mean over seeds of quartile ``g``'s coverage; None if no seed had a test patient in it."""
@@ -168,6 +182,7 @@ def _group_mean(group_lists, g):
     return float(np.mean(means)) if means else None
 
 def _mean_se(values):
+    """Mean and standard error (ddof 1) over seeds; the SE is NaN for one seed."""
     values = np.asarray(values, dtype=np.float64)
     se = values.std(ddof=1) / np.sqrt(len(values)) if len(values) > 1 else float("nan")
     return values.mean(), se
@@ -183,7 +198,9 @@ def report(entries):
              "of their held-out values inside mu +/- qhat (sigma + eps). **All values** is the same with "
              "every value inside, calibrated on its own. **Position coverage** is the share of held-out "
              "values inside (secondary). **Width** is the mean full interval width, standardized units, "
-             "beside 2 x the RMSE of mu, §6's width target. **Plain width** is the reference: the same "
+             "beside 2 x the RMSE of mu, §6's width target, over all test patients and, after the slash, without "
+             "the test patients whose record holds a known bad value (§3.5's second read; the target's verdict "
+             "stays on all patients). **Plain width** is the reference: the same "
              "patient-level recipe and splits with the plain score |x - mu|, sigma left out, so every value "
              "gets the same width 2 qhat; set beside Width, it shows what using the posterior's spread buys "
              "(added Dec 8, after a 32-patient preview and before these results).", ""]
@@ -195,7 +212,7 @@ def report(entries):
             if not rows:
                 continue
             lines += [f"## d_model {d_model}, {holdout} holdout", "",
-                      "| Seed | Patient coverage | All values | Position coverage | Width | Plain width | 2 x RMSE | qhat |",
+                      "| Seed | Patient coverage | All values | Position coverage | Width | Plain width | 2 x RMSE, all / without bad values | qhat |",
                       "| --- | --- | --- | --- | --- | --- | --- | --- |"]
             for e in rows:
                 s, p = e["summary"], e["plain_score"]["summary"]
@@ -203,16 +220,19 @@ def report(entries):
                 lines.append(f"| {e['seed']} | {cell(s, 'patient_coverage', _pct)} | "
                              f"{cell(s, 'patient_coverage_max', _pct)} | {cell(s, 'position_coverage', _pct)} | "
                              f"{cell(s, 'mean_width', width)} | {cell(p, 'mean_width', width)} | "
-                             f"{2 * e['rmse_of_mean']:.3f} | {cell(s, 'qhat', width)} |")
+                             f"{2 * e['rmse_of_mean']:.3f} / {_twice(e['rmse_of_mean_without_bad_value_patients'])} | "
+                             f"{cell(s, 'qhat', width)} |")
             if len(rows) > 1:
                 stats = {m: _mean_se([e["summary"][m]["mean"] for e in rows]) for m in METRICS}
                 plain_width = _mean_se([e["plain_score"]["summary"]["mean_width"]["mean"] for e in rows])
                 rmse = _mean_se([2 * e["rmse_of_mean"] for e in rows])
+                clean_rmses = [e["rmse_of_mean_without_bad_value_patients"] for e in rows]
+                rmse_clean = _mean_se([2 * r for r in clean_rmses]) if None not in clean_rmses else None
                 pct = lambda m: f"{_pct(stats[m][0])} ± {100 * stats[m][1]:.1f}"
                 num = lambda pair: f"{pair[0]:.3f} ± {pair[1]:.3f}"
                 lines.append(f"| **Mean ± SE** | {pct('patient_coverage')} | {pct('patient_coverage_max')} | "
                              f"{pct('position_coverage')} | {num(stats['mean_width'])} | {num(plain_width)} | "
-                             f"{num(rmse)} | {num(stats['qhat'])} |")
+                             f"{num(rmse)} / {num(rmse_clean) if rmse_clean else '–'} | {num(stats['qhat'])} |")
             cuts = ", ".join(_pct(c) for c in rows[0]["missingness_cuts"])
             quartiles = lambda group_lists: " | ".join(_pct(_group_mean(group_lists, g)) for g in range(N_GROUPS))
             lines += ["", f"Patient coverage by missingness quartile (cuts {cuts}), mean over seeds of each "
@@ -223,6 +243,7 @@ def report(entries):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
+    """The command line: studentized patient-level split-conformal intervals (M9-3)."""
     parser = argparse.ArgumentParser(description="Studentized patient-level split-conformal intervals (M9-3).")
     parser.add_argument("run_dirs", type=Path, nargs="+", help="run folders holding diffusion.posterior's files")
     parser.add_argument("--holdouts", nargs="+", choices=HOLDOUTS, default=["random", "block"])
