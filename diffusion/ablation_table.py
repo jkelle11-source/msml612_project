@@ -274,6 +274,7 @@ def delta_text(stats):
     return f"{signed(stats['mean'])} ± {stats['se']:.4f}"
 
 def ci(stats):
+    """A paired Δ's 95% CI as text, e.g. ``−0.0091 to −0.0005``."""
     return f"{signed(stats['ci95'][0])} to {signed(stats['ci95'][1])}"
 
 def separated(row, suffix=""):
@@ -335,6 +336,7 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
+    """The command line: the ablation's table: each value against the sweep's (M8-1)."""
     parser = argparse.ArgumentParser(description="The ablation's table: each value against the sweep's (M8-1).")
     parser.add_argument("--ablation", type=Path, nargs="+", required=True,
                         help="the ablation's folder(s), holding <study>_<value> folders (two if two accounts ran it)")

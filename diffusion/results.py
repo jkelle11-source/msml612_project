@@ -228,6 +228,7 @@ def record(runs, tag, protocol=None, plan=None, seeds=None):
     return store
 
 def main(argv=None, fetch=fetch):
+    """The command line: collect the paired sweep's test scores from wandb, checked (M6-2)."""
     parser = argparse.ArgumentParser(description="Collect the paired sweep's test scores from wandb, checked (M6-2).")
     parser.add_argument("--tag", required=True, help="the runs' wandb tag, e.g. dry-run or sweep")
     parser.add_argument("--out", type=Path, help="store path (default results/<tag>.json)")

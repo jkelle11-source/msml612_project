@@ -2,6 +2,9 @@ import torch
 from torch.utils.data import DataLoader, TensorDataset
 
 def train_loader(dataset, batch_size, generator):
+    """A shuffled ``DataLoader`` over the training patients' values and masks, in the order
+    ``generator`` draws (the run's data-order stream).
+    """
 
     train_idx = dataset["train_idx"]
     train_data = torch.from_numpy(dataset["values"][train_idx])
@@ -14,6 +17,9 @@ def train_loader(dataset, batch_size, generator):
                       generator = generator)
 
 def to_batch(values, mask, cond_mask):
+    """Upstream's batch dictionary: values, mask, the conditioning mask as ``gt_mask``, and hour
+    indices 0-47 as time points.
+    """
     n_patients, n_hours = values.shape[0], values.shape[1]
     return {
         "observed_data": values,

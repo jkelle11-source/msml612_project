@@ -174,6 +174,7 @@ def gpu_hours(found):
     return total / 3600
 
 def main(argv=None):
+    """The command line: write the paired sweep's run manifest from its folder (M7-1)."""
     parser = argparse.ArgumentParser(description="Write the paired sweep's run manifest from its folder (M7-1).")
     parser.add_argument("--tag", required=True, help="the sweep's tag, e.g. sweep")
     parser.add_argument("--out", type=Path, help="the sweep's folder (default outputs/<tag>)")

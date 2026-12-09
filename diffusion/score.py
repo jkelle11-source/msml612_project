@@ -235,6 +235,7 @@ def attach_to_wandb(scores, mode=None):
     return True
 
 def main(argv=None):
+    """The command line: score a finished run's final weights with the frozen sampler (M4-1)."""
     parser = argparse.ArgumentParser(description="Score a finished run's final weights with the frozen sampler (M4-1).")
     parser.add_argument("run_dir", type=Path, help="the run's output folder, e.g. outputs/base_random_seed42")
     parser.add_argument("--holdout", choices=HOLDOUTS, default="random")

@@ -54,6 +54,7 @@ STEPS_PER_EPOCH = 20
 MAE_BAR = 0.1
 
 def grad_norm(module):
+    """The L2 norm of ``module``'s gradients, over the parameters that have one."""
     return float(torch.norm(torch.stack([p.grad.norm() for p in module.parameters() if p.grad is not None])))
 
 def overfit(config, dataset, seed=42, device="cpu", epochs=EPOCHS, steps_per_epoch=STEPS_PER_EPOCH,
@@ -130,6 +131,7 @@ def overfit(config, dataset, seed=42, device="cpu", epochs=EPOCHS, steps_per_epo
 BASE_FIELDS = ("n_parameters", "status", "mae", "rmse", "loss_first_epoch", "loss_last_epoch", "seconds")
 
 def main(argv=None):
+    """The command line: extension 1's overfit sanity check (M4-2)."""
     parser = argparse.ArgumentParser(description="Extension 1's overfit sanity check (M4-2).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
