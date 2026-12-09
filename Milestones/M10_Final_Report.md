@@ -37,10 +37,10 @@
 - Uncertainty fan plots (20 draws + 90% conformal band if `M9-3` completed conformal).
 
 **Definition of Done**
-- [ ] Each documented command reproduces its reported result within the stated tolerance.
-- [ ] Seeds fixed/logged; a fresh clone reproduces a variant end-to-end.
-- [ ] All classes/functions have docstrings; class names are canonical.
-- [ ] Fan plots committed and referenced by the report.
+- [x] Each documented command reproduces its reported result within the stated tolerance.
+- [x] Seeds fixed/logged; a fresh clone reproduces a variant end-to-end.
+- [x] All classes/functions have docstrings; class names are canonical.
+- [x] Fan plots committed and referenced by the report.
 
 ---
 
