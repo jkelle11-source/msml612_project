@@ -23,7 +23,8 @@ ways to reproduce one, from seconds on a laptop to hours on the paired GPU. Each
 
 **1. Rebuild a table from the committed records** (seconds, any machine). Each command rewrites its
 files from records already in `results/`. On Dec 8 every one gave back its committed numbers, and all but
-the gate's record its committed file byte for byte (²).
+the gate's record its committed file byte for byte (²). The conformal record and the fan plots, rebuilt
+on Dec 9, came back byte for byte too.
 
 | Command | Writes | What it reports |
 | --- | --- | --- |
@@ -35,8 +36,8 @@ the gate's record its committed file byte for byte (²).
 | `uv run python -m diffusion.per_variable` ¹ | `results/per_variable.json`, `.md` | Per-variable MAE; Ext 2's autocorrelation hypothesis, ρ = +0.22 (p = 0.52) |
 | `uv run python -m diffusion.final_table` | `results/final.json`, `.md` | The final results table |
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
-| `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient-level coverage, width, coverage by missingness quartile |
-| `uv run --group plots python -m diffusion.fan_plot` ¹ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band |
+| `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
+| `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band |
 
 ¹ Reads run folders in `outputs/`, which are not in Git (the weights are on the team's Google Drive).
 `diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`, which leaves
@@ -44,6 +45,9 @@ out their post-hoc read without the known bad values.
 ² The gate's numbers rebuild exactly. Its `config_departures` block now also lists the 8 config keys added
 after M4-1 (`protocol.paired_gpu`, `protocol.tf32`, `train.regime`, ...), which the gate runs' saved
 configs predate.
+³ Also reads M9-3's posterior files in those run folders. `diffusion.posterior` draws them on a GPU,
+about 15 min per run and holdout at d_model 64 and 22 min at d_model 128 on the A100
+([Conformal intervals](#conformal-intervals-m9-3)).
 
 **2. Retrain one cell** (about 2 h on an A100: 25–36 min of training, 14 min of validation passes and a
 39-minute scoring pass per holdout). The command trains seed 42 of a variant and scores its final weights
@@ -369,6 +373,12 @@ five runs trained the full 200 epochs and passed their 500-step health checks.
 [`results/conformal_gate.md`](results/conformal_gate.md) records the evidence and the Week-9 plan for
 `M9-3`: K = 50 draws from Ext 1+2's final weights, studentized scores aggregated per patient, a
 patient-level calibration/test split, 90% intervals, started after `M8-2`'s plot.
+
+## Conformal intervals (M9-3)
+
+90% intervals around Ext 1+2's posterior, calibrated by patient on 1,000 splits of the test patients (`diffusion.posterior`, `diffusion.conformal`, [`results/conformal.md`](results/conformal.md)). Patient coverage is 89.9–90.1% on every run. Against the plain score, studentizing narrows the interval 22% (random) and 12% (block) at the same coverage. The width target, narrower than 2 × RMSE, is not met.
+
+Full section: [Docs/results.md, Conformal intervals (M9-3)](Docs/results.md#conformal-intervals-m9-3).
 
 ## Ext 1's attribution checks (M6-3)
 

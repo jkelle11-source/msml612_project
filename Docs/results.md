@@ -616,6 +616,96 @@ record that is not of the store or the runs' scoring refused; the inference rows
 counts and caveats, a gain included.
 
 
+## Conformal intervals (M9-3)
+
+PROJECT_PLAN §4.3's stretch, run after the gate: 90% intervals around Ext 1+2's posterior, post hoc from
+each run's final weights, with no retraining. The table is [`results/conformal.md`](../results/conformal.md)
+(generated, with `results/conformal.json`). It covers Ext 1+2 at d_model 64 (the sweep's seeds 42–46) and
+at d_model 128, the best config (the ablation's seeds 42–44), on both frozen holdouts.
+
+```text
+# 1. the posterior, on a GPU: 50 draws per test patient, about 15 min per holdout at d_model 64 and 22 min
+#    at d_model 128 (4.7 h for all 16 on the A100); seed 42 keeps its draws (270 MB a holdout)
+uv run python -m diffusion.posterior outputs/sweep/ext1+2_random_seed42
+uv run python -m diffusion.posterior --no-draws outputs/sweep/ext1+2_random_seed4{3,4,5,6} \
+    outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}
+# 2. the intervals, about 30 s on any machine: results/conformal.json and results/conformal.md
+uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} \
+    outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}
+```
+
+- **The posterior** (`diffusion.posterior`). Each test patient's 50 draws come from the run's final
+  `model.pt` by the frozen sampler (seed 2021, batch 16), given only the holdout's visible values. It saves
+  each position's mean mu and spread sigma (SD, ddof 1), in standardized units, as
+  `posterior_test_<holdout>_0.1.npz`, with a record of the weights' SHA-256 and the MAE of the 50-draw
+  median. That MAE is 0.0008–0.0016 above the run's 100-draw score on the random holdout and 0.0034–0.0043
+  above on block, every time above: a median of fewer draws is noisier.
+- **The score** (`eval.conformal`). Each held-out value scores s = |x - mu| / (sigma + eps), with eps = 1e-6
+  only guarding a zero spread. A patient's score is the 90% rule, the ⌈0.9 m⌉-th smallest of its m
+  held-out scores, so a patient is covered when at least 90% of its held-out values are inside. The max
+  (every value inside) is reported beside it.
+- **The split is by patient.** The 799 test patients with a held-out value (one of the 800 has none, a rule
+  read off the masks) are split 400 calibrating and 399 test, 1,000 times from `SPLIT_SEED` 7070. qhat is
+  the ⌈401 × 0.9⌉ = 361st smallest calibrating patient's score, and the interval is mu ± qhat (sigma + eps).
+  The test patients were assigned to the test split at random, so they are exchangeable, and over random
+  splits patient coverage averages 361/401 = 90.02%.
+- **The interval carries eps, unlike §4.3's mu ± qhat sigma**, so a value is inside exactly when its score
+  is at most qhat. With qhat sigma alone, a value scoring just under qhat could fall outside.
+- **Reported:** patient coverage (the guarantee); position coverage, the share of held-out values inside
+  (a secondary check, not the guarantee); the mean width; coverage by missingness quartile, with the cuts
+  fixed on the masks (78.2%, 80.2% and 82.3% missing); 2 × the RMSE of mu, §6's width target, over all
+  test patients and without the 12 whose record holds a known bad value (§3.5's second read, as in M7-2);
+  and a reference with the plain score |x - mu|, the same recipe and splits with every value the same
+  width, which shows what the posterior's spread buys (added Dec 8, after a 32-patient preview and before
+  these results).
+
+Mean ± SE over seeds of each run's mean over its 1,000 splits, standardized units:
+
+| Ext 1+2 | Patient coverage | Position coverage | Width | Plain width | 2 × RMSE, all / without bad values |
+| --- | --- | --- | --- | --- | --- |
+| d_model 64, random | 89.9% | 95.6% | 1.380 ± 0.008 | 1.774 ± 0.016 | 1.059 ± 0.045 / 0.941 ± 0.012 |
+| d_model 64, block | 90.0% | 96.1% | 2.273 ± 0.007 | 2.584 ± 0.007 | 6.587 ± 0.006 / 1.235 ± 0.019 |
+| d_model 128, random | 89.9% | 95.5% | 1.334 ± 0.015 | 1.775 ± 0.014 | 1.212 ± 0.140 / 0.914 ± 0.005 |
+| d_model 128, block | 90.0% | 96.1% | 2.256 ± 0.016 | 2.554 ± 0.024 | 6.625 ± 0.028 / 1.228 ± 0.021 |
+
+- **Coverage (target ≥ 90%, patient level): met, within Monte Carlo error.** Every run's mean is
+  89.90–90.07%, within 1.9 times the Monte Carlo error of 1,000 splits (about 0.07 points) of the 90.02%
+  the method gives. All eight random-holdout means sit just below it because every run uses the same
+  1,000 splits of the same patients, so their errors move together. One split's coverage varies more,
+  86.0–93.5% at the widest between the 5th and 95th percentiles, from only 399 test patients. Covering
+  every held-out value (the max), calibrated on its own, gives 89.8–90.0%.
+- **Width (target: narrower than 2 × RMSE): not met on the random holdout**, 1.380 against 1.059 (0.941
+  without the bad values). **On block it is met over all patients, 2.273 against 6.587, but only through
+  the 12 bad-value patients**, whose few wild values make the RMSE five times what it is without them
+  (1.235, which the width exceeds 1.8 times). As with M9-1's interaction, a result that rests on those 12
+  is not asserted. One random-holdout run meets it on paper the same way: d_model 128 seed 43, whose RMSE
+  the bad values raise by more than half (2 × RMSE 1.457, 0.924 without). For scale, a constant-width
+  interval holding 90% of normally distributed errors is 3.29 RMSE wide, 1.6 times the target.
+- **Adaptive by uncertainty: yes.** The width follows sigma, and at the same coverage it is 22% narrower
+  than the plain reference on random and 12% on block (25% and 12% at d_model 128). Studentizing also
+  evens out coverage across the missingness quartiles (d_model 64, studentized / plain):
+
+  | Holdout | Q1 (least missing) | Q2 | Q3 | Q4 (most missing) |
+  | --- | --- | --- | --- | --- |
+  | random | 88.7% / 93.8% | 92.1% / 91.1% | 93.6% / 94.0% | 85.4% / 81.1% |
+  | block | 88.0% / 94.7% | 91.1% / 89.2% | 90.4% / 90.9% | 90.5% / 85.5% |
+
+  On block every quartile is 88.0–91.1%; on random the most-missing quartile is still at 85.4%.
+- **d_model 128 against 64:** about the same width, 1.334 against 1.380 on random and 2.256 against 2.273
+  on block.
+
+Tests (`tests/test_conformal.py`, `tests/test_posterior.py`, 44 in all): the score, its eps and its float64
+precision; the 90% rule and the max against a brute force; qhat against numpy's inverted-CDF quantile, and
+infinite when too few patients calibrate; a six-patient example of coverage and width worked by hand;
+coverage averaging k/(n+1) on exchangeable patients; the missingness quartiles by hand; the splits seeded,
+disjoint by patient and covering every scored patient (the patient-level split check); each run scored on
+its own holdout's targets without the empty patient; the read without the bad-value patients; posterior
+files from other weights or another holdout refused; the report; and the posterior pass (the mean and
+sample SD of the draws, checked against an independent pass with the real sampler; only the holdout's
+visible values given to the model; identical files when drawn twice; an unfinished run or other weights
+refused; a holdout already drawn skipped). Deliberately broken versions each fail a test.
+
+
 ## Uncertainty fan plots (M10-1)
 
 The figure is [`results/fan_plots/fan_plots.png`](../results/fan_plots/fan_plots.png) (and `.pdf`), with
@@ -624,7 +714,7 @@ three variables as [Reconstructed trajectories](#reconstructed-trajectories-m7-3
 GCS), so the two figures can be read side by side, from Ext 1+2 at d_model 64, seed 42: the run whose 50
 posterior draws M9-3's sampling pass kept (`draws_test_random_0.1.npy`). Each panel, in clinical units,
 shows the visible values (filled dots), the held-out values (open rings), 20 of the draws, the posterior
-mean, and M9-3's 90% conformal band, mu ± qhat (sigma + eps) at every hidden hour, pinched to the value at
+mean, and [M9-3's 90% conformal band](#conformal-intervals-m9-3), mu ± qhat (sigma + eps) at every hidden hour, pinched to the value at
 every visible one.
 
 The band's qhat is M9-3's patient-level cutoff (the 90% rule, `eval.conformal`), calibrated on every

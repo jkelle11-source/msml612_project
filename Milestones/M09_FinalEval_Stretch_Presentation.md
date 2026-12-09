@@ -79,9 +79,9 @@
 - **If not:** uncertainty fan plots (posterior draws + observed) for a representative patient set.
 
 **Definition of Done**
-- [ ] Chosen path (conformal or fan plots) completed and its outputs committed.
-- [ ] If conformal: coverage/width/stratified-coverage reported; patient-level split verified; position-level coverage reported only as a secondary check.
-- [ ] Outputs ready for the final report's uncertainty section.
+- [x] Chosen path (conformal or fan plots) completed and its outputs committed.
+- [x] If conformal: coverage/width/stratified-coverage reported; patient-level split verified; position-level coverage reported only as a secondary check.
+- [x] Outputs ready for the final report's uncertainty section.
 
 ---
 
