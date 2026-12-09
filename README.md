@@ -2197,6 +2197,31 @@ counts and caveats, a gain included.
 
 ---
 
+## The live demo (M10-3)
+
+`notebooks/M10-3_Live_Demo.ipynb` is slide 8's demo: the sweep's Ext 1+2 (seed 42, random regime) fills a
+3-hour block hidden across every variable of test patient 137542, with 50 draws, against forward fill
+and the true values, in clinical units. It reads the dataset and `ext1+2_random_seed42`'s `config.yaml`
+and `model.pt` from the sweep's Drive folder, and checks `model.pt` against its SHA-256 in
+`results/sweep_manifest.json` before it is loaded. On Colab, set `DRIVE_DATASET` and `DRIVE_RUN` in
+the first cell to where those are on your Drive and Run All: the second cell mounts Drive, clones the
+repo and copies them in. Elsewhere, copy the run folder into `outputs/sweep/`, then:
+
+```text
+uv run --group plots --with jupyter jupyter lab notebooks/M10-3_Live_Demo.ipynb
+```
+
+and Run All. The block's first hour is `START` in the first cell. It is not a paired run, so any
+device will do: on a GPU (CUDA or MPS) the patient is copied 50 times with one draw each, on a CPU the
+50 draws run in a row. The sampler's seed is the frozen `protocol.eval_sampling_seed`, so the same
+block on the same device draws the same picture. The committed outputs are a Colab T4 run of hours
+12–14 (6.6 s of sampling; 17.4 s on an M4 MacBook Air's MPS, with the same numbers): the hidden sodium
+of 133 mmol/L gets a median of 135.7 from the model and 142 from forward fill.
+[`Docs/M10-3_Live_Demo.mp4`](Docs/M10-3_Live_Demo.mp4) is the backup recording of that run, for when
+the demo cannot run live.
+
+---
+
 ## Environment
 
 The environment is managed with [uv](https://docs.astral.sh/uv/): dependencies are declared
