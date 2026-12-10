@@ -151,15 +151,23 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Ext 1's overfit check (ext1_overfit.json).               [M4-2]
                #   Ext 2's health check (ext2_health.json).                 [M5-2]
                #   Single-seed health runs (health_seed42.json).            [M5-3]
+               #   The GPU timing test's records (timing/).                 [M6-2]
+               #   The dry run's results store (dry-run.json).              [M6-2]
                #   The sweep's runs (sweep.json, sweep_manifest.json).      [M7-1]
                #   Trajectory figure and its read (trajectories/).          [M7-3]
                #   The headline table (headline.json, headline.md).         [M7-2]
+               #   The ablation's table (ablation.json, ablation.md).       [M8-1]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
                #   Per-variable table, figures and read (per_variable*).    [M9-2]
                #   The final results table (final.json, final.md).          [M9-1]
                #   Inference latency, its table and figure (latency*).      [M8-2]
+               #   Conformal intervals (conformal.json, conformal.md).      [M9-3]
                #   Fan plots and their record (fan_plots/).                 [M10-1]
 configs/       # frozen protocol config (config.yaml).
+tests/         # the pytest suite (uv run pytest); tests that need the raw
+               #   Set A files skip themselves without them.
+notebooks/     # the Colab and RunPod notebooks that ran M3's checks, the
+               #   GPU timing test, the dry run, the sweep and the ablation.
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
