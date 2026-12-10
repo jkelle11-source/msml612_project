@@ -1,3 +1,8 @@
+"""The mean-imputation and forward-fill baselines (M2-3), scored on both frozen holdouts.
+
+    uv run python -m eval.baselines          # writes results/baselines.json
+"""
+
 from pathlib import Path
 
 import numpy as np

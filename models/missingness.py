@@ -1,3 +1,5 @@
+"""Extension 1's ``MissingnessEncoder`` (M4-2, PROJECT_PLAN §4.1)."""
+
 import torch
 import torch.nn as nn
 

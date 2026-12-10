@@ -1,3 +1,7 @@
+"""Studentized, patient-level split conformal (M9-3, PROJECT_PLAN §4.3): the scores, each patient's
+90%-rule score, the calibrated quantile, and one calibration/test split's coverage and width.
+``diffusion.conformal`` runs them over its 1,000 splits."""
+
 import math
 
 import numpy as np

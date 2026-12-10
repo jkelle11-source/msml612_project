@@ -168,6 +168,14 @@ what it did before, and computes no δ:
 - `forward` and `evaluate` call it once and pass `time_enc` to `calc_loss`/`calc_loss_valid`
   and `impute`.
 
+M10-1, docstrings only; no code is changed:
+
+- Every upstream class and function has a docstring. The classes and module-level functions
+  open with the credit line "Upstream CSDI (Tashiro et al. 2021)", followed by "reused as
+  published" or, where the code holds `ADAPTED` lines, "reused with the adaptations below" and
+  what they are. The docstrings add lines but change none of upstream's, so they carry no
+  `ADAPTED` marker.
+
 **Replaced** (M2-1): upstream's internal train masking. `get_randmask` draws from the global
 NumPy/torch RNGs, which would break seed pairing, so `models.build_model` sets
 `target_strategy: "external"` and the training loop (see [Training](training.md#training)) supplies

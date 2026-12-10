@@ -1,3 +1,6 @@
+"""``build_model`` (M2-1): the one place a model is built from config, in upstream CSDI's layout, with
+Ext 1's and Ext 2's encoders built into it when their toggles are on."""
+
 import yaml
 import torch
 from pathlib import Path

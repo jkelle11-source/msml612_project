@@ -24,7 +24,7 @@ ways to reproduce one, from seconds on a laptop to hours on the paired GPU. Each
 **1. Rebuild a table from the committed records** (seconds, any machine). Each command rewrites its
 files from records already in `results/`. On Dec 8 every one gave back its committed numbers, and all but
 the gate's record its committed file byte for byte (²). The conformal record and the fan plots, rebuilt
-on Dec 9, came back byte for byte too.
+on Dec 9, came back byte for byte too, and the figure commands redraw the committed figures.
 
 | Command | Writes | What it reports |
 | --- | --- | --- |
@@ -33,11 +33,14 @@ on Dec 9, came back byte for byte too.
 | `uv run python -m diffusion.headline` ¹ | `results/headline.json`, `.md` | The paired table: base 0.2197 ± 0.0012, Ext 1 0.2195 ± 0.0010, Ext 2 0.2228 ± 0.0028, Ext 1+2 0.2186 ± 0.0005 |
 | `uv run python -m diffusion.ablation_table --ablation outputs/ablation --sweep-dir outputs/sweep` ¹ | `results/ablation.json`, `.md` | The ablation; Ext 1+2 at d_model 128: 0.2134 ± 0.0009 |
 | `uv run python -m diffusion.latency table` | `results/latency.md` | Inference time: 2.27 s per patient at 100 draws on the A100 |
+| `uv run --group plots python -m diffusion.latency_plot` | `results/latency.png`, `.pdf` | M8-2's figure: test MAE against inference time per patient |
 | `uv run python -m diffusion.per_variable` ¹ | `results/per_variable.json`, `.md` | Per-variable MAE; Ext 2's autocorrelation hypothesis, ρ = +0.22 (p = 0.52) |
+| `uv run --group plots python -m diffusion.per_variable_plot` | `results/per_variable_deltas.*`, `results/per_variable_autocorrelation.*` (`.png`, `.pdf`) | M9-2's figures: each variable's paired Δ, and Ext 2's Δ against autocorrelation |
+| `uv run --group plots python -m diffusion.trajectories_plot` | `results/trajectories/trajectories.png`, `.pdf` | M7-3's figure: five test patients' HR, sodium and GCS, imputed |
 | `uv run python -m diffusion.final_table` | `results/final.json`, `.md` | The final results table |
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
-| `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band |
+| `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band, qhat 2.311 from the other 794 test patients; inside it, HR 21 of 22, Na 5 of 5 and GCS 14 of 16 held-out values |
 
 ¹ Reads run folders in `outputs/`, which are not in Git (the weights are on the team's Google Drive).
 `diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`, which leaves
@@ -66,23 +69,38 @@ uv run python -m diffusion.sweep --tag repro --regime random --variants ext1+2 -
 | Base CSDI, block-aware | `block-aware`, `base` | 0.2204 / 0.3657 | 0.2224 ± 0.0013 / 0.3671 ± 0.0008 |
 | + Ext 1, block-aware | `block-aware`, `ext1` | 0.2231 / 0.3682 | 0.2220 ± 0.0005 / 0.3678 ± 0.0004 |
 
-Ext 1+2 at d_model 128, the best config (0.2117 at seed 42; 0.2134 ± 0.0009 over seeds 42–44), is
-retrained by its whole study: `uv run python -m diffusion.ablation --study d_model --tag repro --out
-outputs/repro-ablation`, which trains d_model 128 and 256 at seeds 42–44.
+Ext 1+2 at d_model 128, the best config (0.2117 at seed 42 on the random holdout; 0.2134 ± 0.0009 over
+seeds 42–44), is retrained by its study, which trains d_model 128 and 256 together. With `--seeds 42`
+it trains seed 42 alone, about 3.5 h on the A100 (all three seeds took 10.5 h), and writes d_model
+128's score to `outputs/repro-ablation/d_model_128/ext1+2_random_seed42/scores_test_random_0.1.json`:
+
+```text
+uv run python -m diffusion.ablation --study d_model --tag repro --seeds 42 --out outputs/repro-ablation
+```
 
 **Tolerance.** On an `NVIDIA A100-SXM4-80GB` with TF32 on, the paired GPU, a cell reproduces its number
 to the last digit. M8-1's rerun check did exactly this from a fresh clone on RunPod: it retrained the
 sweep's Ext 1+2 at seed 42 and got the same final weights, training history and imputations, byte for
-byte ([The ablation](#the-ablation-m8-1)). On any other GPU, or the CPU, add `--unpaired` (the driver
-refuses to start anywhere else). Float rounding then differs from the first optimizer step, so expect a
-number about as far from the table's as one seed is from another (SD 0.001–0.006), not the same one.
-Set `WANDB_MODE=disabled` to run without a wandb account. A paired run also refuses code with
-uncommitted changes, so it always runs a commit that can be named.
+byte ([The ablation](#the-ablation-m8-1)). On any other GPU, or the CPU, add `--unpaired` to either
+command (each refuses to start anywhere else). Float rounding then differs from the first optimizer
+step, so expect a number about as far from the table's as one seed is from another (SD 0.001–0.006),
+not the same one. Set `WANDB_MODE=disabled` to run without a wandb account. A paired run also refuses
+code with uncommitted changes, so it always runs a commit that can be named.
 
 **3. Retrain a whole variant**: the same command with `--seeds 42 43 44 45 46`, about 10 h on the A100.
-Each run folder then holds the per-seed scores; `diffusion.results` collects them into
-`results/sweep.json` from the runs' wandb summaries ([Paired sweep checks](#paired-sweep-checks-m6-2)),
-which the tables in step 1 read.
+Each run folder then holds its seed's scores, and their mean ± SE is the table's right-hand column. To
+check the runs number for number, put the sweep's run folders (on the team's Google Drive) in
+`outputs/sweep` and compare each retrained cell with the sweep's run of it:
+
+```text
+uv run python -m diffusion.sweep --compare outputs/sweep --out outputs/repro --regime random --variants ext1+2
+```
+
+On the paired GPU every cell should print "the same numbers"; on any other, every cell differs a
+little. The tables in step 1 do not read these runs. They read `results/sweep.json`, the results store
+`diffusion.results --tag sweep` collected from wandb for the sweep's 30 paired runs
+([Paired sweep checks](#paired-sweep-checks-m6-2)), and the store takes only paired runs logged to
+wandb, so an `--unpaired` run never reaches it.
 
 ---
 
@@ -136,15 +154,23 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Ext 1's overfit check (ext1_overfit.json).               [M4-2]
                #   Ext 2's health check (ext2_health.json).                 [M5-2]
                #   Single-seed health runs (health_seed42.json).            [M5-3]
+               #   The GPU timing test's records (timing/).                 [M6-2]
+               #   The dry run's results store (dry-run.json).              [M6-2]
                #   The sweep's runs (sweep.json, sweep_manifest.json).      [M7-1]
                #   Trajectory figure and its read (trajectories/).          [M7-3]
                #   The headline table (headline.json, headline.md).         [M7-2]
+               #   The ablation's table (ablation.json, ablation.md).       [M8-1]
                #   The conformal gate's decision (conformal_gate.md).       [M8-3]
                #   Per-variable table, figures and read (per_variable*).    [M9-2]
                #   The final results table (final.json, final.md).          [M9-1]
                #   Inference latency, its table and figure (latency*).      [M8-2]
+               #   Conformal intervals (conformal.json, conformal.md).      [M9-3]
                #   Fan plots and their record (fan_plots/).                 [M10-1]
 configs/       # frozen protocol config (config.yaml).
+tests/         # the pytest suite (uv run pytest); tests that need the raw
+               #   Set A files skip themselves without them.
+notebooks/     # the Colab and RunPod notebooks that ran M3's checks, the
+               #   GPU timing test, the dry run, the sweep and the ablation.
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
@@ -177,8 +203,10 @@ holdout and sampler seeds in its `scores_*.json`; a study's seeds in its results
 | `protocol.eval_sampling_seed` | 2021 | Every evaluation pass's sampler noise, re-seeded each pass | `configs/config.yaml` |
 | `protocol.run_seeds` | 42–46 | Each run's streams: initial weights, data order, training mask, diffusion timesteps and noise, and the global RNG (dropout), each its own seed from `(run seed, stream, epoch)` | `configs/config.yaml`, `diffusion/streams.py` ([Random streams](#random-streams-seed-pairing)) |
 | `SPLIT_SEED` | 7070 | M9-3's 1,000 calibration/test splits of the test patients | `diffusion/conformal.py` |
+| `PERMUTATION_SEED` | 9 | M9-2's permutation p-values (100,000 shuffles each), among them the p = 0.52 of Ext 2's autocorrelation test | `diffusion/per_variable.py` |
+| `MODEL_SEED`, `--order-seed` | 42, 0 | M8-2's latency test: the untrained weights it times, and the order its settings run in each round | `diffusion/latency.py` |
 
-BRITS (M3-3) trains at the same run seeds, 42–46.
+BRITS (M3-3) trains at the same run seeds, 42–46, and M6-2's timing test at seed 42.
 
 The same seed also pins two more holdouts at CSDI's robustness rates (PROJECT_PLAN §6):
 `protocol.robustness_fractions` (`[0.50, 0.90]`) holds out 50% and 90% of observed values
@@ -414,7 +442,7 @@ Full section: [Docs/results.md, The final results table (M9-1)](Docs/results.md#
 
 ## Uncertainty fan plots (M10-1)
 
-The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)).
+The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered.
 
 Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#uncertainty-fan-plots-m10-1).
 
