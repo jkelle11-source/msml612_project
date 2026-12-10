@@ -37,7 +37,7 @@ on Dec 9, came back byte for byte too.
 | `uv run python -m diffusion.final_table` | `results/final.json`, `.md` | The final results table |
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
-| `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band |
+| `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band, qhat 2.311 from the other 794 test patients; inside it, HR 21 of 22, Na 5 of 5 and GCS 14 of 16 held-out values |
 
 ¹ Reads run folders in `outputs/`, which are not in Git (the weights are on the team's Google Drive).
 `diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`, which leaves
@@ -431,7 +431,7 @@ Full section: [Docs/results.md, The final results table (M9-1)](Docs/results.md#
 
 ## Uncertainty fan plots (M10-1)
 
-The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)).
+The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered.
 
 Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#uncertainty-fan-plots-m10-1).
 

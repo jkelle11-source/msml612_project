@@ -12,7 +12,8 @@ hours:
 - 20 of the posterior draws (thin blue), passing through the visible values;
 - the posterior mean (solid blue), the centre of the band;
 - the 90% conformal band (light blue): mu +/- qhat (sigma + eps) at every hidden hour, pinched to the
-  value at every visible one (PROJECT_PLAN §4.3, M9-3).
+  value at every visible one (PROJECT_PLAN §4.3, M9-3). Its guarantee covers the held-out values only:
+  at an hour never recorded there is no true value, and the band shows the posterior's spread alone.
 
 **The band's qhat** is M9-3's patient-level cutoff (each patient's 90%-rule score, ``eval.conformal``),
 calibrated on every scored test patient except the five plotted. So the five are new patients to their

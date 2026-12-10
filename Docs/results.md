@@ -735,6 +735,17 @@ as the guarantee asks. The record gives qhat, how many patients calibrated it, h
 held-out values fall inside, and whether each patient is covered as the guarantee counts it (at least 90%
 of its held-out values over all 35 variables, not just the three shown).
 
+On the run plotted, qhat is 2.311, calibrated on the other 794 scored test patients. Of the plotted
+held-out values, 21 of HR's 22, all 5 of sodium's and 14 of GCS's 16 fall inside the band, and all five
+patients are covered. The three outside are patient 137542's HR of 78 at hour 14 (band 56.8 to 76.1) and
+patient 140743's GCS of 10 at hours 12 and 32 (bands topping out at 9.6).
+
+The band is drawn at every hour the model was not shown a value, including hours where the variable was
+never recorded. Only recorded values hidden by the holdout are scored, and the guarantee covers only
+those. A never-recorded hour has no true value to check, and its gap is real missingness, which need
+not behave like the holdout's random hiding (PROJECT_PLAN §8, Limitations). So the band there shows the
+model's spread, with no coverage claim.
+
 ```text
 uv run --group plots python -m diffusion.fan_plot     # results/fan_plots/fan_plots.png, .pdf and .json
 ```
