@@ -178,6 +178,7 @@ tests/         # the pytest suite (uv run pytest); tests that need the raw
                #   Set A files skip themselves without them.
 notebooks/     # the Colab and RunPod notebooks that ran M3's checks, the
                #   GPU timing test, the dry run, the sweep and the ablation.
+               #   The live demo, and its copy with the conformal band.     [M10-3]
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
@@ -461,6 +462,8 @@ Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#u
 The presentation's live demo ([`notebooks/M10-3_Live_Demo.ipynb`](notebooks/M10-3_Live_Demo.ipynb)): the sweep's Ext 1+2 (seed 42, random regime) fills a 3-hour block hidden across every variable of test patient 137542, with 50 draws, against forward fill and the true values. It checks `model.pt` against its SHA-256 in `results/sweep_manifest.json` before loading it. On Colab, set `DRIVE_DATASET` and `DRIVE_RUN` in the first cell and Run All; elsewhere, copy `ext1+2_random_seed42` into `outputs/sweep/` and open it with `uv run --group plots --with jupyter jupyter lab notebooks/M10-3_Live_Demo.ipynb`.
 
 The committed outputs are a Colab T4 run of hours 12–14 (6.6 s of sampling): the hidden sodium of 133 mmol/L gets a median of 135.7 from the model and 142 from forward fill. A [recording of that run](https://drive.google.com/file/d/1eYSTChmd0GoQk4oWgZFUwNZz_CktZWfJ/view) is the backup for when the demo cannot run live.
+
+[`notebooks/M10-3_Live_Demo_2.ipynb`](notebooks/M10-3_Live_Demo_2.ipynb) is the M10-3 review's copy, run on an M4 Pro's MPS with the same numbers (11.5 s of sampling); the original stays as recorded. It refuses a start hour outside 0–45, says that the band at hours never recorded is the model's guess with nothing to check it against, and adds a seventh cell: M9-3's 90% conformal band, mu ± qhat (sigma + eps), around the same 50 draws. The demo hides a block of the block holdout's shape, so the band takes that holdout's qhat, 2.562, calibrated on 794 test patients without 137542 (`results/fan_plots/fan_plots_block.json`). At hours 12–14 the band holds 26 of the 27 hidden values, one more than the draws' 5–95% band, the HR of 78 at hour 14; sodium's 133 is inside (129.4 to 142.5), and so is forward fill's 142. The GPUs tried (the T4 and two M4 Macs) give the same numbers; on a CPU, either notebook gives each draw other noise (sodium's median 135.3, about 26 s of sampling).
 
 ---
 
