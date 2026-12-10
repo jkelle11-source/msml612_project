@@ -192,8 +192,10 @@ holdout and sampler seeds in its `scores_*.json`; a study's seeds in its results
 | `protocol.eval_sampling_seed` | 2021 | Every evaluation pass's sampler noise, re-seeded each pass | `configs/config.yaml` |
 | `protocol.run_seeds` | 42–46 | Each run's streams: initial weights, data order, training mask, diffusion timesteps and noise, and the global RNG (dropout), each its own seed from `(run seed, stream, epoch)` | `configs/config.yaml`, `diffusion/streams.py` ([Random streams](#random-streams-seed-pairing)) |
 | `SPLIT_SEED` | 7070 | M9-3's 1,000 calibration/test splits of the test patients | `diffusion/conformal.py` |
+| `PERMUTATION_SEED` | 9 | M9-2's permutation p-values (100,000 shuffles each), among them the p = 0.52 of Ext 2's autocorrelation test | `diffusion/per_variable.py` |
+| `MODEL_SEED`, `--order-seed` | 42, 0 | M8-2's latency test: the untrained weights it times, and the order its settings run in each round | `diffusion/latency.py` |
 
-BRITS (M3-3) trains at the same run seeds, 42–46.
+BRITS (M3-3) trains at the same run seeds, 42–46, and M6-2's timing test at seed 42.
 
 The same seed also pins two more holdouts at CSDI's robustness rates (PROJECT_PLAN §6):
 `protocol.robustness_fractions` (`[0.50, 0.90]`) holds out 50% and 90% of observed values

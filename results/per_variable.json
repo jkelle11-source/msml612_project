@@ -202,13 +202,15 @@
     "rho": 0.21818181818181823,
     "p": 0.5197948020519795,
     "n": 11,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    },
    "ext2_beside_ext1": {
     "rho": 0.06363636363636364,
     "p": 0.8600413995860041,
     "n": 11,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    }
   },
   "spearman_within": {
@@ -216,13 +218,15 @@
     "rho": 0.21818181818181823,
     "p": 0.5199448005519944,
     "n": 11,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    },
    "ext2_beside_ext1": {
     "rho": -0.045454545454545456,
     "p": 0.9034009659903401,
     "n": 11,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    }
   }
  },
@@ -234,19 +238,22 @@
     "rho": -0.09919354838709678,
     "p": 0.5955140448595514,
     "n": 31,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    },
    "ext2": {
     "rho": -0.22903225806451613,
     "p": 0.2150378496215038,
     "n": 31,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    },
    "ext2_beside_ext1": {
     "rho": 0.13588709677419356,
     "p": 0.46784532154678454,
     "n": 31,
-    "permutations": 100000
+    "permutations": 100000,
+    "seed": 9
    }
   }
  },

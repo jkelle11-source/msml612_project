@@ -110,13 +110,14 @@ def ranks(x):
     return r
 
 def spearman(x, y, permutations=PERMUTATIONS, seed=PERMUTATION_SEED):
-    """Spearman's ρ of ``x`` and ``y`` and its two-sided permutation p-value."""
+    """Spearman's ρ of ``x`` and ``y`` and its two-sided permutation p-value, with the permutations' count
+    and seed, so the record says how its p-value was drawn."""
     rx, ry = ranks(x), ranks(y)
     rho = float(np.corrcoef(rx, ry)[0, 1])
     generator = np.random.default_rng(seed)
     shuffled = np.array([np.corrcoef(rx, generator.permutation(ry))[0, 1] for _ in range(permutations)])
     return {"rho": rho, "p": float((np.sum(np.abs(shuffled) >= abs(rho) - 1e-12) + 1) / (permutations + 1)),
-            "n": len(rx), "permutations": permutations}
+            "n": len(rx), "permutations": permutations, "seed": seed}
 
 def separated_split(deltas):
     """``(gains, harms)``: how many columns of ``deltas`` (seeds × variables) clear ±1 SE, by sign."""

@@ -47,6 +47,12 @@ def test_spearman_is_reproducible():
     x, y = np.random.default_rng(0).normal(size=(2, 10))
     assert spearman(x, y, permutations=500) == spearman(x, y, permutations=500)
 
+def test_spearman_records_the_seed_its_p_value_was_drawn_with():
+    x, y = np.random.default_rng(0).normal(size=(2, 10))
+    assert spearman(x, y, permutations=50)["seed"] == 9                  # PERMUTATION_SEED (M10-1 review)
+    other = spearman(x, y, permutations=50, seed=3)
+    assert other["seed"] == 3 and other == spearman(x, y, permutations=50, seed=3)
+
 def test_seed_flip_test_by_hand():
     """One variable whose Δ is −1 at all 5 seeds: a separated gain, |gains − harms| = 1. Flipped so that k seeds
     are negative: k = 0 or 5 gives SE 0 (separated); k = 1 or 4 gives |mean| 0.6 against SE 0.4 (separated);
