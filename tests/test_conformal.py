@@ -9,7 +9,7 @@ import pytest
 import yaml
 from conftest import CONFIG
 from data.physionet import save_dataset
-from diffusion.conformal import conformal_run, main, missingness_groups, report, splits
+from diffusion.conformal import conformal_run, main, missingness_groups, report, splits, summarize
 from eval import BlockEvalMasker, EvalMasker
 from eval.conformal import EPS, conformal_quantile, evaluate_split, patient_scores, studentized_scores
 
@@ -284,6 +284,32 @@ def test_the_summary_is_the_mean_over_the_seeded_splits(tmp_path, dataset):
     for metric, per_split in plain_got.items():
         assert entry["plain_score"]["summary"][metric]["mean"] == pytest.approx(np.mean(per_split)), metric
     assert entry["plain_score"]["summary"]["mean_width"]["mean"] != pytest.approx(entry["summary"]["mean_width"]["mean"])
+    # the missingness quartiles, for both scores: each patient's share of its cells never recorded (the
+    # whole record, not just what the holdout left visible), cut at the scored patients' quartiles, and
+    # each split's coverage among its test patients in each quartile (NaN when it has none there)
+    mask = dataset["mask"][dataset["test_idx"]]
+    missing = 1 - mask.sum(axis=(1, 2)) / mask[0].size
+    scored = np.flatnonzero(~np.isnan(rule))
+    cuts = np.quantile(missing[scored], [0.25, 0.5, 0.75])
+    # the cuts too: a patient's held-out count rises with its recorded count, so quartiles of the held-out
+    # share would put patients in nearly the same quartiles, but at cuts near 100% missing
+    np.testing.assert_allclose(entry["missingness_cuts"], cuts)
+    quartile = (missing[:, None] >= cuts).sum(axis=1)
+    for name, patient_rule, cutoffs, reported in (
+            ("studentized", rule, got["qhat"], entry["group_coverage"]),
+            ("plain", plain_rule, plain_got["qhat"], entry["plain_score"]["group_coverage"])):
+        order_rng, per_split = np.random.default_rng(5), []
+        for q in cutoffs:
+            test = order_rng.permutation(scored)[3:]
+            per_split.append([np.mean(patient_rule[test][quartile[test] == g] <= q)
+                              if (quartile[test] == g).any() else np.nan for g in range(4)])
+        per_split = np.array(per_split)
+        for g in range(4):
+            if np.isnan(per_split[:, g]).all():
+                assert reported[g]["mean"] is None, (name, g)
+            else:
+                assert reported[g]["mean"] == pytest.approx(np.nanmean(per_split[:, g])), (name, g)
+    assert [g["mean"] for g in entry["group_coverage"]] != [g["mean"] for g in entry["plain_score"]["group_coverage"]]
 
 def test_a_posterior_from_other_weights_or_another_holdout_is_refused(tmp_path, dataset):
     run_dir = fake_run(tmp_path, dataset, {"random": 0.25})
@@ -296,6 +322,27 @@ def test_a_posterior_from_other_weights_or_another_holdout_is_refused(tmp_path, 
     (run_dir / "model.pt").write_bytes(b"retrained")
     with pytest.raises(ValueError, match="not the weights"):
         conformal_run(run_dir, dataset, "random", n_cal=3, n_splits=2)
+
+@pytest.mark.parametrize("change", [{"n_draws": 3}, {"eval_sampling_seed": 1}, {"eval_batch_size": 8}])
+def test_a_posterior_from_another_sampler_or_draw_count_is_refused(tmp_path, dataset, change):
+    # a quick pass (diffusion.posterior --n-draws 3) left in the run folder must not stand in for K = 50
+    run_dir = fake_run(tmp_path, dataset, {"random": 0.25})
+    record_path = run_dir / "posterior_test_random_0.1.json"
+    record = json.loads(record_path.read_text())
+    record_path.write_text(json.dumps(record | {"sampler": record["sampler"] | change}))
+    with pytest.raises(ValueError, match="frozen sampler at K = 50"):
+        conformal_run(run_dir, dataset, "random", n_cal=3, n_splits=2)
+
+def test_the_summary_percentiles_are_split_values_and_keep_an_infinite_cutoff():
+    # 20 splits valued 1 to 20: the inverted-CDF 5th and 95th percentiles are the 1st and 19th values
+    # (linear interpolation would give 1.95 and 19.05)
+    assert summarize(np.arange(1.0, 21.0)) == {"mean": 10.5, "p5": 1.0, "p95": 19.0}
+    # two splits with too few calibrating patients have an infinite cutoff: the 95th percentile is that
+    # cutoff itself, where interpolating between them would give inf - inf = NaN
+    s = summarize([*range(1, 19), np.inf, np.inf])
+    assert s["p5"] == 1.0 and s["p95"] == np.inf and s["mean"] == np.inf
+    assert summarize([np.nan, 2.0, 4.0])["mean"] == 3.0          # a split with no test patient in a quartile
+    assert summarize([np.nan, np.nan]) == {"mean": None, "p5": None, "p95": None}
 
 def entry(seed, coverage, d_model=64, holdout="random"):
     """A report entry with every metric's mean set from ``coverage``."""

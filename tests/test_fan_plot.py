@@ -15,7 +15,7 @@ from eval.conformal import EPS
 # The small dataset's test split is 8 patients; two are plotted and the other 6 calibrate. At
 # alpha 0.5, k = ceil(7 * 0.5) = 4 of 6: a finite cutoff (at 0.1, k = 7 > 6 would make it infinite).
 ALPHA = 0.5
-OFFSETS = np.array([-0.3, -0.1, 0.1, 0.3])      # the draws around the posterior mean: they average to it
+OFFSETS = np.linspace(-0.3, 0.3, 50)            # 50 draws around the posterior mean (K, as the real pass): they average to it
 STD = 0.5
 
 def targets(dataset):
@@ -28,7 +28,7 @@ def targets(dataset):
 @pytest.fixture
 def run_dir(tmp_path, small_dataset):
     """A run folder with random-holdout posterior files: each patient's held-out values are missed by
-    0.1 x (its position + 1) standardized units, the spread is 0.5 everywhere, and 4 draws sit around the mean."""
+    0.1 x (its position + 1) standardized units, the spread is 0.5 everywhere, and 50 draws sit around the mean."""
     run = tmp_path / "ext1+2_random_seed42"
     run.mkdir()
     (run / "model.pt").write_bytes(b"weights")
@@ -42,7 +42,7 @@ def run_dir(tmp_path, small_dataset):
     record = {"variant": "ext1+2", "seed": 42, "d_model": 64,
               "holdout_settings": {"eval_masker_seed": CONFIG["protocol"]["eval_masker_seed"]},
               "model_sha256": hashlib.sha256(b"weights").hexdigest(), "gpu": "NVIDIA A100-SXM4-80GB",
-              "sampler": {"eval_sampling_seed": 2021, "n_draws": 4, "eval_batch_size": 16}}
+              "sampler": {"eval_sampling_seed": 2021, "n_draws": 50, "eval_batch_size": 16}}
     (run / "posterior_test_random_0.1.json").write_text(json.dumps(record))
     return run
 
@@ -83,7 +83,7 @@ def test_the_band_is_the_conformal_interval_in_clinical_units(run_dir, small_dat
 
 def test_the_draws_shown_pass_through_the_visible_values(run_dir, small_dataset):
     data, record = fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=3, alpha=ALPHA)
-    assert data["draws"].shape == (3, 2, 48, 3) and (record["draws_shown"], record["draws_kept"]) == (3, 4)
+    assert data["draws"].shape == (3, 2, 48, 3) and (record["draws_shown"], record["draws_kept"]) == (3, 50)
     cond, _ = targets(small_dataset)
     columns = [list(small_dataset["features"]).index(v) for v in ("HR", "Na", "GCS")]
     visible = cond[[1, 5]][..., columns]
@@ -109,7 +109,7 @@ def test_draws_that_do_not_match_the_posterior_are_refused(run_dir, small_datase
     with pytest.raises(ValueError, match="averaged from"):
         fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=2, alpha=ALPHA)
     with pytest.raises(ValueError, match="draws have shape"):
-        fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=5, alpha=ALPHA)
+        fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=51, alpha=ALPHA)
 
 def test_a_posterior_from_other_weights_is_refused(run_dir, small_dataset):
     (run_dir / "model.pt").write_bytes(b"retrained")
