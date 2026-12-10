@@ -465,7 +465,8 @@ written read, for the final report, is
 [`results/trajectories/observations.md`](../results/trajectories/observations.md).
 
 The sweep's weights are not in Git or wandb. Copy the variant's five run folders from Drive
-(`MyDrive/msml612/sweep`) to `outputs/sweep`, keeping their names, then run the steps:
+([public folder](https://drive.google.com/drive/folders/1drqrzDKaIkcKDWo9oWxELwfxQbr6oOYa?usp=drive_link);
+`MyDrive/msml612/sweep` for the team) to `outputs/sweep`, keeping their names, then run the steps:
 
 ```text
 uv run python -m diffusion.trajectories                       # results/trajectories/trajectories.npz and .json

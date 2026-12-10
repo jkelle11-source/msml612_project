@@ -45,15 +45,26 @@ on Dec 9, came back byte for byte too (the block holdout's fan plots, added Dec 
 | `uv run --group plots python -m diffusion.fan_plot --report` ¹ ³ | `results/fan_plots/fan_plots_report.*` (`.png`, `.pdf`, `.json`) | The final report's Figure 5: three of the five patients (137542, 139841, 140743) at print size, the same band; 25 of their 28 held-out values inside |
 | `uv run --group plots python -m diffusion.headline_plot` | `results/headline_forest.png`, `.pdf` | The final report's Figure 2: the six contrasts of its Table 2, each paired Δ with ± SE and 95% CI, from `results/headline.json` |
 
-¹ Reads run folders in `outputs/`, which are not in Git (the weights are on the team's Google Drive).
-`diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`, which leaves
-out their post-hoc read without the known bad values.
+¹ Reads run folders in `outputs/`, which are not in Git; they are public on Google Drive (Getting the run
+folders, below). `diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`,
+which leaves out their post-hoc read without the known bad values.
 ² The gate's numbers rebuild exactly. Its `config_departures` block now also lists the 8 config keys added
 after M4-1 (`protocol.paired_gpu`, `protocol.tf32`, `train.regime`, ...), which the gate runs' saved
 configs predate.
 ³ Also reads M9-3's posterior files in those run folders. `diffusion.posterior` draws them on a GPU,
 about 15 min per run and holdout at d_model 64 and 22 min at d_model 128 on the A100
 ([Conformal intervals](#conformal-intervals-m9-3)).
+
+**Getting the run folders.** The trained weights and every file the ¹ and ³ commands read are public on
+Google Drive; no sign-in is needed. Download each item into `outputs/` (git-ignored), then restore it from
+the repository root:
+
+| Download | Size | Restore | Needed by |
+| --- | --- | --- | --- |
+| [The sweep's 30 run folders](https://drive.google.com/drive/folders/1drqrzDKaIkcKDWo9oWxELwfxQbr6oOYa?usp=drive_link) | 0.7 GB | Drive zips the folder: `unzip 'outputs/sweep-*.zip' -d outputs`, so each run sits in `outputs/sweep/<run>/` | the live demo, `diffusion.headline`, `diffusion.per_variable`, `diffusion.manifest`, `diffusion.ablation_table` |
+| [`ablation_pack.tgz`](https://drive.google.com/file/d/18XqUdVWQ8KpIkZwBQZq6B99buSOP8Ab3/view?usp=sharing) | 321 MB | `tar xzf outputs/ablation_pack.tgz -C outputs` | `diffusion.ablation_table`, `diffusion.conformal` |
+| [`m9-3_posterior_files.tar`](https://drive.google.com/file/d/1NJUyxtpgpdkXsWWqD4SzUiBOUpVqpnCf/view?usp=sharing) | 710 MB | `tar xf outputs/m9-3_posterior_files.tar`, after the two above: it adds the posterior files to their run folders | `diffusion.conformal`, `diffusion.fan_plot` |
+| [`gate_runs.tar`](https://drive.google.com/file/d/1EoEDLtJXqgkp2mdiuVttL5nPEAdpb0oH/view?usp=sharing) | 31 MB | `tar xf outputs/gate_runs.tar` | `diffusion.gate` |
 
 **2. Retrain one cell** (about 2 h on an A100: 25–36 min of training, 14 min of validation passes and a
 39-minute scoring pass per holdout). The command trains seed 42 of a variant and scores its final weights
@@ -92,7 +103,7 @@ code with uncommitted changes, so it always runs a commit that can be named.
 
 **3. Retrain a whole variant**: the same command with `--seeds 42 43 44 45 46`, about 10 h on the A100.
 Each run folder then holds its seed's scores, and their mean ± SE is the table's right-hand column. To
-check the runs number for number, put the sweep's run folders (on the team's Google Drive) in
+check the runs number for number, put the sweep's run folders ([public on Google Drive](https://drive.google.com/drive/folders/1drqrzDKaIkcKDWo9oWxELwfxQbr6oOYa?usp=drive_link)) in
 `outputs/sweep` and compare each retrained cell with the sweep's run of it:
 
 ```text
@@ -459,7 +470,7 @@ Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#u
 
 ## The live demo (M10-3)
 
-The presentation's live demo ([`notebooks/M10-3_Live_Demo.ipynb`](notebooks/M10-3_Live_Demo.ipynb)): the sweep's Ext 1+2 (seed 42, random regime) fills a 3-hour block hidden across every variable of test patient 137542, with 50 draws, against forward fill and the true values. It checks `model.pt` against its SHA-256 in `results/sweep_manifest.json` before loading it. On Colab, set `DRIVE_DATASET` and `DRIVE_RUN` in the first cell and Run All; elsewhere, copy `ext1+2_random_seed42` into `outputs/sweep/` and open it with `uv run --group plots --with jupyter jupyter lab notebooks/M10-3_Live_Demo.ipynb`.
+The presentation's live demo ([`notebooks/M10-3_Live_Demo.ipynb`](notebooks/M10-3_Live_Demo.ipynb)): the sweep's Ext 1+2 (seed 42, random regime) fills a 3-hour block hidden across every variable of test patient 137542, with 50 draws, against forward fill and the true values. It checks `model.pt` against its SHA-256 in `results/sweep_manifest.json` before loading it. On Colab, set `DRIVE_DATASET` and `DRIVE_RUN` in the first cell and Run All; elsewhere, copy `ext1+2_random_seed42` from the [sweep's public folder](https://drive.google.com/drive/folders/1drqrzDKaIkcKDWo9oWxELwfxQbr6oOYa?usp=drive_link) into `outputs/sweep/` and open it with `uv run --group plots --with jupyter jupyter lab notebooks/M10-3_Live_Demo.ipynb`.
 
 The committed outputs are a Colab T4 run of hours 12–14 (6.6 s of sampling): the hidden sodium of 133 mmol/L gets a median of 135.7 from the model and 142 from forward fill. A [recording of that run](https://drive.google.com/file/d/1eYSTChmd0GoQk4oWgZFUwNZz_CktZWfJ/view) is the backup for when the demo cannot run live.
 
