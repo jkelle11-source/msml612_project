@@ -145,6 +145,19 @@ def test_the_command_line_passes_its_config_dataset_and_folder_on(small_dataset,
     assert kwargs["config_path"] == tmp_path / "config.yaml" and kwargs["wandb_mode"] == "disabled"
     assert kwargs.get("paired", True) and kwargs.get("seeds", SEEDS) == SEEDS     # ablate's defaults: paired, 42-44
 
+def test_the_command_line_narrows_the_seeds_and_runs_unpaired_only_when_asked(small_dataset, tmp_path, monkeypatch):
+    save_dataset(small_dataset, tmp_path / "data.npz")
+    calls = []
+    monkeypatch.setattr("diffusion.ablation.ablate", lambda *args, **kwargs: calls.append(kwargs))
+    common = ["--study", "d_model", "--tag", "repro", "--out", str(tmp_path / "repro"), "--device", "cpu",
+              "--dataset", str(tmp_path / "data.npz"), "--wandb", "disabled"]
+    main([*common, "--seeds", "42", "--unpaired"])                   # M10-1 review: one cell, off the paired GPU
+    main([*common, "--seeds", "44", "42"])
+    assert [(kwargs["seeds"], kwargs["paired"]) for kwargs in calls] == [((42,), False), ((44, 42), True)]
+    with pytest.raises(SystemExit):                                 # not one of the study's seeds: no cell of it
+        main([*common, "--seeds", "45"])
+    assert len(calls) == 2
+
 def test_the_command_line_trains_nothing_off_the_paired_gpu(small_dataset, tmp_path):
     save_dataset(small_dataset, tmp_path / "data.npz")
     with pytest.raises(RuntimeError, match="a paired run goes on a NVIDIA A100-SXM4-80GB, not on cpu"):

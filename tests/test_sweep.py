@@ -336,11 +336,13 @@ def test_reproduces_names_what_differs(config_path, small_dataset, tmp_path):
     assert reproduces(first, rerun) == ["history.jsonl", "curve.json", "summary.json final_val_mae",
                                         "scores_test_block_0.1.json mae"]
 
-def test_the_command_line_runs_cells_and_compares_two_folders(config_path, small_dataset, tmp_path):
+def test_the_command_line_runs_cells_and_compares_two_folders(config_path, small_dataset, tmp_path, capsys):
     save_dataset(small_dataset, tmp_path / "data.npz")
     common = ["--config", str(config_path), "--dataset", str(tmp_path / "data.npz"), "--device", "cpu", "--unpaired",
               "--wandb", "disabled", "--regime", "random", "--variants", "base", "--seeds", "42", "--holdouts", "random"]
     main([*common, "--tag", "dry-run", "--epochs", "1", "--out", str(tmp_path / "first")])
+    last = capsys.readouterr().out.splitlines()[-1]         # M10-1 review: the store refuses unpaired runs
+    assert "scores_test_" in last and "diffusion.results" not in last
     main([*common, "--tag", "rerun", "--epochs", "1", "--out", str(tmp_path / "rerun")])
     run_dir = tmp_path / "first" / "base_random_seed42"
     assert yaml.safe_load((run_dir / "config.yaml").read_text())["train"]["epochs"] == 1

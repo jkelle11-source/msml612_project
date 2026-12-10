@@ -66,23 +66,38 @@ uv run python -m diffusion.sweep --tag repro --regime random --variants ext1+2 -
 | Base CSDI, block-aware | `block-aware`, `base` | 0.2204 / 0.3657 | 0.2224 ± 0.0013 / 0.3671 ± 0.0008 |
 | + Ext 1, block-aware | `block-aware`, `ext1` | 0.2231 / 0.3682 | 0.2220 ± 0.0005 / 0.3678 ± 0.0004 |
 
-Ext 1+2 at d_model 128, the best config (0.2117 at seed 42; 0.2134 ± 0.0009 over seeds 42–44), is
-retrained by its whole study: `uv run python -m diffusion.ablation --study d_model --tag repro --out
-outputs/repro-ablation`, which trains d_model 128 and 256 at seeds 42–44.
+Ext 1+2 at d_model 128, the best config (0.2117 at seed 42 on the random holdout; 0.2134 ± 0.0009 over
+seeds 42–44), is retrained by its study, which trains d_model 128 and 256 together. With `--seeds 42`
+it trains seed 42 alone, about 3.5 h on the A100 (all three seeds took 10.5 h), and writes d_model
+128's score to `outputs/repro-ablation/d_model_128/ext1+2_random_seed42/scores_test_random_0.1.json`:
+
+```text
+uv run python -m diffusion.ablation --study d_model --tag repro --seeds 42 --out outputs/repro-ablation
+```
 
 **Tolerance.** On an `NVIDIA A100-SXM4-80GB` with TF32 on, the paired GPU, a cell reproduces its number
 to the last digit. M8-1's rerun check did exactly this from a fresh clone on RunPod: it retrained the
 sweep's Ext 1+2 at seed 42 and got the same final weights, training history and imputations, byte for
-byte ([The ablation](#the-ablation-m8-1)). On any other GPU, or the CPU, add `--unpaired` (the driver
-refuses to start anywhere else). Float rounding then differs from the first optimizer step, so expect a
-number about as far from the table's as one seed is from another (SD 0.001–0.006), not the same one.
-Set `WANDB_MODE=disabled` to run without a wandb account. A paired run also refuses code with
-uncommitted changes, so it always runs a commit that can be named.
+byte ([The ablation](#the-ablation-m8-1)). On any other GPU, or the CPU, add `--unpaired` to either
+command (each refuses to start anywhere else). Float rounding then differs from the first optimizer
+step, so expect a number about as far from the table's as one seed is from another (SD 0.001–0.006),
+not the same one. Set `WANDB_MODE=disabled` to run without a wandb account. A paired run also refuses
+code with uncommitted changes, so it always runs a commit that can be named.
 
 **3. Retrain a whole variant**: the same command with `--seeds 42 43 44 45 46`, about 10 h on the A100.
-Each run folder then holds the per-seed scores; `diffusion.results` collects them into
-`results/sweep.json` from the runs' wandb summaries ([Paired sweep checks](#paired-sweep-checks-m6-2)),
-which the tables in step 1 read.
+Each run folder then holds its seed's scores, and their mean ± SE is the table's right-hand column. To
+check the runs number for number, put the sweep's run folders (on the team's Google Drive) in
+`outputs/sweep` and compare each retrained cell with the sweep's run of it:
+
+```text
+uv run python -m diffusion.sweep --compare outputs/sweep --out outputs/repro --regime random --variants ext1+2
+```
+
+On the paired GPU every cell should print "the same numbers"; on any other, every cell differs a
+little. The tables in step 1 do not read these runs. They read `results/sweep.json`, the results store
+`diffusion.results --tag sweep` collected from wandb for the sweep's 30 paired runs
+([Paired sweep checks](#paired-sweep-checks-m6-2)), and the store takes only paired runs logged to
+wandb, so an `--unpaired` run never reaches it.
 
 ---
 
