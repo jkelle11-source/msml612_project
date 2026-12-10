@@ -20,7 +20,7 @@ def randn_like(tensor, generator=None):
 
 
 class CSDI_base(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+    """Upstream CSDI (Tashiro et al. 2021), reused with the adaptations below.
 
     The CSDI model. The noise schedule, forward noising and the masked noise-prediction loss for
     training, and the reverse sampler for imputation, around the ``diff_CSDI`` denoiser. Adapted: an

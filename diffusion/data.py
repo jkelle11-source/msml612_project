@@ -1,3 +1,6 @@
+"""The training data feed (M2-1): the training patients in the order the run's data-order stream
+draws, and upstream CSDI's batch layout (``to_batch``)."""
+
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 

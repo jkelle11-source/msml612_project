@@ -1,9 +1,16 @@
+"""Extension 2 (PROJECT_PLAN §4.2): ``tslo``, each value's hours since its feature was last visible,
+computed from the conditioning mask (M5-1), and ``ContinuousTimeEncoding``, its gated Time2Vec (M5-2)."""
+
 import torch
 import torch.nn as nn
 
 def tslo(cond_mask):
-    """cond_mask: (B, T, D) float tensor, 1 = visible to the model.
-    Returns δ: (B, T, D), same device and dtype as cond_mask."""
+    """TSLO δ from the conditioning mask: at each hour, the hours since that feature was last visible.
+
+    cond_mask: (B, T, D) float tensor, 1 = visible to the model.
+    Returns δ: (B, T, D), same device and dtype as cond_mask. δ is 0 at a visible value and grows by 1
+    an hour after it; before a feature's first visible value it reads h + 1 at hour h, as if seen the
+    hour before the first, so it never exceeds T (48). ``data.physionet.compute_tslo``'s rule."""
     counters = []
     counter = torch.zeros_like(cond_mask[:, 0, :])
     for h in range(cond_mask.shape[1]):

@@ -16,10 +16,11 @@ def get_torch_trans(heads=8, layers=1, channels=64):
     return nn.TransformerEncoder(encoder_layer, num_layers=layers)
 
 def get_linear_trans(heads=8,layers=1,channels=64,localheads=0,localwindow=0):
-  """Upstream CSDI (Tashiro et al. 2021), reused as published.
+  """Upstream CSDI (Tashiro et al. 2021), reused with the adaptation below.
 
   The linear-attention alternative to ``get_torch_trans``; unused, as the PhysioNet config never
-  sets ``is_linear``.
+  sets ``is_linear``. Adapted (M1-2): its import is deferred to the call, so the optional package is
+  needed only if it is used.
   """
   # ADAPTED (M1-2): upstream imports this at module top. Deferred so the optional
   # `linear_attention_transformer` package is only needed when is_linear=True, which
@@ -85,7 +86,7 @@ class DiffusionEmbedding(nn.Module):
 
 
 class diff_CSDI(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
+    """Upstream CSDI (Tashiro et al. 2021), reused with the adaptation below.
 
     The denoiser. An input projection, residual blocks of temporal and feature attention conditioned
     on the side information and the diffusion step, and an output projection to the predicted noise.

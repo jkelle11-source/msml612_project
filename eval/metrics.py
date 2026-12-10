@@ -1,3 +1,6 @@
+"""Masked metrics in standardized units (M1-3, PROJECT_PLAN §3.2): MAE and RMSE pooled over the
+held-out values only, per-variable MAE, and the median of K draws as the point estimate."""
+
 import numpy as np
 
 def _hidden(pred, truth, target_mask):

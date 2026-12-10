@@ -1,3 +1,8 @@
+"""A run's random streams (M2-1, PROJECT_PLAN §3.3): initial weights, data order, training masks,
+diffusion timesteps and noise, and the global RNG (dropout). The initial weights are seeded from
+``(run seed, stream)`` and the rest re-seeded at every epoch from ``(run seed, stream, epoch)``, so every
+variant at a seed draws the same numbers and a resumed run goes on exactly."""
+
 import numpy as np
 import torch
 

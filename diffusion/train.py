@@ -1,3 +1,7 @@
+"""The training loop around the reused CSDI diffusion process (M2-1): ``TrainMasker``'s conditioning
+masks in place of upstream's own, the two training regimes (``REGIMES``, M6-2), and the CUDA settings
+every run shares (deterministic kernels, ``protocol.tf32``)."""
+
 import os
 
 import torch
