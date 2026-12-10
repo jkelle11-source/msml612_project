@@ -24,7 +24,7 @@ ways to reproduce one, from seconds on a laptop to hours on the paired GPU. Each
 **1. Rebuild a table from the committed records** (seconds, any machine). Each command rewrites its
 files from records already in `results/`. On Dec 8 every one gave back its committed numbers, and all but
 the gate's record its committed file byte for byte (²). The conformal record and the fan plots, rebuilt
-on Dec 9, came back byte for byte too, and the figure commands redraw the committed figures.
+on Dec 9, came back byte for byte too (the block holdout's fan plots, added Dec 10, as well), and the figure commands redraw the committed figures.
 
 | Command | Writes | What it reports |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ on Dec 9, came back byte for byte too, and the figure commands redraw the commit
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
 | `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band, qhat 2.311 from the other 794 test patients; inside it, HR 21 of 22, Na 5 of 5 and GCS 14 of 16 held-out values |
+| `uv run --group plots python -m diffusion.fan_plot --holdout block` ¹ ³ | `results/fan_plots/fan_plots_block.*` (`.png`, `.pdf`, `.json`) | The block holdout's fan plots (M10-3): the same five patients and its own band, qhat 2.562 from the other 794 test patients, the cutoff the live demo's conformal band uses; inside it, HR 22 of 22, Na 1 of 1 and GCS 11 of 11 held-out values |
 | `uv run --group plots python -m diffusion.fan_plot --report` ¹ ³ | `results/fan_plots/fan_plots_report.*` (`.png`, `.pdf`, `.json`) | The final report's Figure 5: three of the five patients (137542, 139841, 140743) at print size, the same band; 25 of their 28 held-out values inside |
 | `uv run --group plots python -m diffusion.headline_plot` | `results/headline_forest.png`, `.pdf` | The final report's Figure 2: the six contrasts of its Table 2, each paired Δ with ± SE and 95% CI, from `results/headline.json` |
 
@@ -169,6 +170,7 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Inference latency, its table and figure (latency*).      [M8-2]
                #   Conformal intervals (conformal.json, conformal.md).      [M9-3]
                #   Fan plots and their record (fan_plots/).                 [M10-1]
+               #   The block holdout's fan plots (fan_plots_block.*).       [M10-3]
                #   The report's figures: forest plot (headline_forest.*),
                #   architecture diagram (architecture.pdf).                 [M10-2]
 configs/       # frozen protocol config (config.yaml).
@@ -448,7 +450,7 @@ Full section: [Docs/results.md, The final results table (M9-1)](Docs/results.md#
 
 ## Uncertainty fan plots (M10-1)
 
-The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered.
+The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered. The block holdout's version (`--holdout block`, `fan_plots_block.*`) has a qhat of 2.562, from the same 794, with all 34 plotted held-out values inside; the live demo's conformal band uses that qhat.
 
 Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#uncertainty-fan-plots-m10-1).
 

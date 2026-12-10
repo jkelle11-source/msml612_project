@@ -766,7 +766,11 @@ uv run --group plots python -m diffusion.fan_plot --report   # fan_plots_report.
 
 It needs the run folder `outputs/sweep/ext1+2_random_seed42` with M9-3's posterior files and draws in it
 (`diffusion.posterior`), checked as `diffusion.conformal` checks them, and the draws checked against the
-posterior mean they were averaged into. `--holdout block` draws the block holdout's version.
+posterior mean they were averaged into. `--holdout block` draws the block holdout's version
+(`fan_plots_block.*`, added with M10-3): qhat 2.562 from the other 794, and all 34 plotted held-out
+values inside (HR 22 of 22, Na 1 of 1, GCS 11 of 11). The live demo's copy
+(`notebooks/M10-3_Live_Demo_2.ipynb`) takes that qhat for its conformal band, since its hidden block has
+the block holdout's shape.
 `--report` (M10-2) draws three of the five patients (137542, 139841, 140743) at the final report's print
 size, with the same band, still calibrated without all five, so each panel is the full figure's. Its
 record, `fan_plots_report.json`, counts 25 of their 28 held-out values inside (HR 11 of 12, Na 3 of 3,
