@@ -60,7 +60,7 @@ Every contrast the rule read: a value against the sweep's (negative is a gain), 
 | Ext 1 | block-aware | encoder layers | 3 − 2 | random/0.1 | +0.0018 ± 0.0014 | −0.0044 to +0.0080 | −0.0004 ± 0.0007 (−0.0034 to +0.0026) | no |
 | Ext 1 | block-aware | encoder layers | 3 − 2 | block/0.1 | +0.0014 ± 0.0015 | −0.0051 to +0.0079 | −0.0007 ± 0.0005 (−0.0030 to +0.0016), SE-separated | no |
 
-T's reads over all test patients are blown up by two held-out pH entries whose records show the model an impossible pH reading (README, Caveat: the T table). Without the bad-value patients, both records among them, T 100 is +0.0118 ± 0.0080 and T 200 is +0.0365 ± 0.0095 against T 50: worse, as over all patients.
+T's reads over all test patients are blown up by two held-out pH entries whose records show the model an impossible pH reading (README, The ablation: "Caveat: the T table"). Without the bad-value patients, both records among them, T 100 is +0.0118 ± 0.0080 and T 200 is +0.0365 ± 0.0095 against T 50: worse, as over all patients.
 
 | Variant | Regime | Holdout | Best config's MAE ± SE | The sweep's config, same seeds | Δ ± SE | 95% CI | Without the 12 (planned) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
