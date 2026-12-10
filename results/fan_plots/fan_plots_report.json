@@ -1,0 +1,54 @@
+{
+ "run": "ext1+2_random_seed42",
+ "variant": "ext1+2",
+ "seed": 42,
+ "d_model": 64,
+ "holdout": "random/0.1",
+ "split": "test",
+ "units": "raw clinical units (train-split z-scores undone)",
+ "variables": [
+  "HR",
+  "Na",
+  "GCS"
+ ],
+ "record_ids": [
+  137542,
+  139841,
+  140743
+ ],
+ "draws_shown": 20,
+ "draws_kept": 50,
+ "qhat": 2.3109886904144448,
+ "n_calibrating": 794,
+ "alpha": 0.1,
+ "level": 0.9,
+ "eps": 1e-06,
+ "held_out_inside_band": {
+  "HR": [
+   11,
+   12
+  ],
+  "Na": [
+   3,
+   3
+  ],
+  "GCS": [
+   11,
+   13
+  ]
+ },
+ "patients_covered": [
+  true,
+  true,
+  true
+ ],
+ "posterior": {
+  "model_sha256": "4ae9c99347cef2b11761f305a6902dff27a88690f262b07761f3ee6232835ac5",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "sampler": {
+   "eval_sampling_seed": 2021,
+   "n_draws": 50,
+   "eval_batch_size": 16
+  }
+ }
+}

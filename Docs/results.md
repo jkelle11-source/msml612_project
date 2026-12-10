@@ -134,6 +134,19 @@ Tests (`tests/test_headline.py`):
 Run against 22 deliberately broken versions of `diffusion/headline.py`, the unit tests caught all 22
 without the committed-record tests.
 
+**The report's forest plot** (M10-2). The final report draws its Table 2 as Figure 2 from this record:
+
+```text
+uv run --group plots python -m diffusion.headline_plot   # results/headline_forest.png and .pdf
+```
+
+One row per contrast of Table 2: the three main effects, Ext 1's block contrast (block-aware regime,
+block holdout) and Ext 2 on HR and on SysABP. Each is the paired Δ with a thick bar for ± SE and a thin
+one for the 95% CI, filled when Δ ± SE clears 0, beside a dashed line at the targeted gain of 0.01.
+`tests/test_headline_plot.py` checks that each row is the record's contrast for its name, regime and
+holdout, that the committed record gives Table 2's numbers, and that only separated contrasts are
+filled; 7 deliberately broken versions of the module each fail a test.
+
 
 ## The ablation (M8-1)
 
@@ -748,8 +761,15 @@ model's spread, with no coverage claim.
 
 ```text
 uv run --group plots python -m diffusion.fan_plot     # results/fan_plots/fan_plots.png, .pdf and .json
+uv run --group plots python -m diffusion.fan_plot --report   # fan_plots_report.*: the final report's Figure 5
 ```
 
 It needs the run folder `outputs/sweep/ext1+2_random_seed42` with M9-3's posterior files and draws in it
 (`diffusion.posterior`), checked as `diffusion.conformal` checks them, and the draws checked against the
 posterior mean they were averaged into. `--holdout block` draws the block holdout's version.
+`--report` (M10-2) draws three of the five patients (137542, 139841, 140743) at the final report's print
+size, with the same band, still calibrated without all five, so each panel is the full figure's. Its
+record, `fan_plots_report.json`, counts 25 of their 28 held-out values inside (HR 11 of 12, Na 3 of 3,
+GCS 11 of 13); the three outside are the three listed above. `tests/test_fan_plot.py` checks that a
+subset keeps each patient's band and recounts its record, and that the report's version is drawn at
+its print size.

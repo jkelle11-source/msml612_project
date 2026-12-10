@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import yaml
 from conftest import CONFIG
-from diffusion.fan_plot import fan_data, leave_out_qhat
+from diffusion.fan_plot import fan_data, leave_out_qhat, subset
 from eval import EvalMasker
 from eval.conformal import EPS
 
@@ -129,3 +129,43 @@ def test_the_figure_lays_out_even_with_a_panel_without_held_out_values(run_dir, 
         fig.canvas.draw()
     assert not [w for w in caught if "collapsed" in str(w.message)]
     assert len(fig.axes) == 6
+
+def test_a_subset_keeps_each_patients_band_and_recounts(run_dir, small_dataset):
+    data, record = fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=2, alpha=ALPHA)
+    first, second = plotted(small_dataset)                          # positions 1 and 5
+    kept, kept_record = subset(data, record, [second, first])        # both, in the other order
+    for key in ("truth", "visible", "held_out", "centre", "low", "high"):
+        np.testing.assert_array_equal(kept[key], data[key][[1, 0]])
+    np.testing.assert_array_equal(kept["draws"], data["draws"][:, [1, 0]])
+    # the band is not recalibrated: qhat and its calibration count are the full figure's
+    assert (kept_record["qhat"], kept_record["n_calibrating"]) == (record["qhat"], record["n_calibrating"])
+    assert kept_record["record_ids"] == [second, first]
+    # independently (test_inside_counts): position 1 has every held-out value inside, position 5 none
+    _, target = targets(small_dataset)
+    columns = [list(small_dataset["features"]).index(v) for v in ("HR", "Na", "GCS")]
+    held_5 = target[5][:, columns].sum(axis=0)
+    alone, alone_record = subset(data, record, [second])
+    assert alone_record["patients_covered"] == [False]
+    assert alone_record["held_out_inside_band"] == {v: [0, int(n)] for v, n in zip(("HR", "Na", "GCS"), held_5)}
+    assert kept_record["patients_covered"] == [False, True]
+    assert record["record_ids"] == [first, second]                  # the full record is left as it was
+
+def test_a_patient_not_plotted_is_refused(run_dir, small_dataset):
+    data, record = fan_data(run_dir, small_dataset, plotted(small_dataset), n_shown=2, alpha=ALPHA)
+    other = plotted(small_dataset, positions=(2,))[0]
+    with pytest.raises(ValueError, match=f"patients \\[{other}\\] are not among the plotted"):
+        subset(data, record, [other])
+
+def test_the_report_version_is_drawn_at_print_size(run_dir, small_dataset):
+    pytest.importorskip("matplotlib")                              # the optional ``plots`` dependency group
+    from diffusion.fan_plot import PRINT, figure
+    data, record = fan_data(run_dir, small_dataset, plotted(small_dataset), variables=("HR", "Na", "K"), n_shown=2,
+                            alpha=ALPHA)
+    kept, kept_record = subset(data, record, plotted(small_dataset)[1:])
+    fig = figure(kept, kept_record, PRINT)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.canvas.draw()
+    assert not [w for w in caught if "collapsed" in str(w.message)]
+    assert len(fig.axes) == 3
+    assert tuple(fig.get_size_inches()) == pytest.approx((7.0, 1.25))   # the report's text width, one row
