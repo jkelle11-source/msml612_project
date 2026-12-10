@@ -639,7 +639,8 @@ uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6
   each position's mean mu and spread sigma (SD, ddof 1), in standardized units, as
   `posterior_test_<holdout>_0.1.npz`, with a record of the weights' SHA-256 and the MAE of the 50-draw
   median. That MAE is 0.0008–0.0016 above the run's 100-draw score on the random holdout and 0.0034–0.0043
-  above on block, every time above: a median of fewer draws is noisier.
+  above on block (d_model 64 alone: the ablation scored its d_model 128 runs on random only), every time
+  above: a median of fewer draws is noisier.
 - **The score** (`eval.conformal`). Each held-out value scores s = |x - mu| / (sigma + eps), with eps = 1e-6
   only guarding a zero spread. A patient's score is the 90% rule, the ⌈0.9 m⌉-th smallest of its m
   held-out scores, so a patient is covered when at least 90% of its held-out values are inside. The max
@@ -669,7 +670,7 @@ Mean ± SE over seeds of each run's mean over its 1,000 splits, standardized uni
 | d_model 128, block | 90.0% | 96.1% | 2.256 ± 0.016 | 2.554 ± 0.024 | 6.625 ± 0.028 / 1.228 ± 0.021 |
 
 - **Coverage (target ≥ 90%, patient level): met, within Monte Carlo error.** Every run's mean is
-  89.90–90.07%, within 1.9 times the Monte Carlo error of 1,000 splits (about 0.07 points) of the 90.02%
+  89.90–90.07%, within 2 times the Monte Carlo error of 1,000 splits (about 0.065 points) of the 90.02%
   the method gives. All eight random-holdout means sit just below it because every run uses the same
   1,000 splits of the same patients, so their errors move together. One split's coverage varies more,
   86.0–93.5% at the widest between the 5th and 95th percentiles, from only 399 test patients. Covering
@@ -679,8 +680,11 @@ Mean ± SE over seeds of each run's mean over its 1,000 splits, standardized uni
   the 12 bad-value patients**, whose few wild values make the RMSE five times what it is without them
   (1.235, which the width exceeds 1.8 times). As with M9-1's interaction, a result that rests on those 12
   is not asserted. One random-holdout run meets it on paper the same way: d_model 128 seed 43, whose RMSE
-  the bad values raise by more than half (2 × RMSE 1.457, 0.924 without). For scale, a constant-width
-  interval holding 90% of normally distributed errors is 3.29 RMSE wide, 1.6 times the target.
+  the bad values raise by more than half (2 × RMSE 1.457, 0.924 without). The target uses the RMSE of mu,
+  the interval's centre. Against the RMSE the headline reports, the 100-draw median's, every verdict is the
+  same, and that run no longer meets it on paper (1.360 against 2 × RMSE 1.049). For scale, a
+  constant-width interval holding 90% of normally distributed errors is 3.29 RMSE wide, 1.6 times the
+  target.
 - **Adaptive by uncertainty: yes.** The width follows sigma, and at the same coverage it is 22% narrower
   than the plain reference on random and 12% on block (25% and 12% at d_model 128). Studentizing also
   evens out coverage across the missingness quartiles (d_model 64, studentized / plain):
@@ -690,20 +694,28 @@ Mean ± SE over seeds of each run's mean over its 1,000 splits, standardized uni
   | random | 88.7% / 93.8% | 92.1% / 91.1% | 93.6% / 94.0% | 85.4% / 81.1% |
   | block | 88.0% / 94.7% | 91.1% / 89.2% | 90.4% / 90.9% | 90.5% / 85.5% |
 
-  On block every quartile is 88.0–91.1%; on random the most-missing quartile is still at 85.4%.
+  On block every quartile is 88.0–91.1%; on random the most-missing quartile is still at 85.4%. Each
+  quartile holds about 200 patients, so each of these coverages carries about ±2 points of error from
+  which patients fell in it (SE √(c (1 − c) / 200)). Neither the 1,000 splits nor the seeds shrink that,
+  since they all reuse the same patients. Overall coverage has no such error: over random splits it
+  averages 361/401 whatever the patients. So on random the most-missing quartile is about 2 SE under 90%
+  (and Q3 about 2 SE over), every block quartile is within 1 SE of it, and the plain score's most-missing
+  quartile, 81.1%, is about 3 SE under.
 - **d_model 128 against 64:** about the same width, 1.334 against 1.380 on random and 2.256 against 2.273
   on block.
 
-Tests (`tests/test_conformal.py`, `tests/test_posterior.py`, 44 in all): the score, its eps and its float64
+Tests (`tests/test_conformal.py`, `tests/test_posterior.py`, 48 in all): the score, its eps and its float64
 precision; the 90% rule and the max against a brute force; qhat against numpy's inverted-CDF quantile, and
 infinite when too few patients calibrate; a six-patient example of coverage and width worked by hand;
-coverage averaging k/(n+1) on exchangeable patients; the missingness quartiles by hand; the splits seeded,
-disjoint by patient and covering every scored patient (the patient-level split check); each run scored on
-its own holdout's targets without the empty patient; the read without the bad-value patients; posterior
-files from other weights or another holdout refused; the report; and the posterior pass (the mean and
-sample SD of the draws, checked against an independent pass with the real sampler; only the holdout's
-visible values given to the model; identical files when drawn twice; an unfinished run or other weights
-refused; a holdout already drawn skipped). Deliberately broken versions each fail a test.
+coverage averaging k/(n+1) on exchangeable patients; the missingness quartiles by hand, and in a run each
+quartile's coverage and the cuts against an independent per-split count, for both scores; the summary's
+percentiles as split values, an infinite cutoff kept infinite; the splits seeded, disjoint by patient and
+covering every scored patient (the patient-level split check); each run scored on its own holdout's
+targets without the empty patient; the read without the bad-value patients; posterior files from other
+weights, another holdout, or another sampler or draw count refused; the report; and the posterior pass
+(the mean and sample SD of the draws, checked against an independent pass with the real sampler; only the
+holdout's visible values given to the model; identical files when drawn twice; an unfinished run or other
+weights refused; a holdout already drawn skipped). Deliberately broken versions each fail a test.
 
 
 ## Uncertainty fan plots (M10-1)

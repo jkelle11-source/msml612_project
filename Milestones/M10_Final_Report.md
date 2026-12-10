@@ -72,7 +72,7 @@
 - **Blocked by:** `M9-4`
 - **Blocks:** —
 
-**Context.** The deck has a live-demo slide (slide 8 of `Docs/Presentation_2.pptx`: load Ext 1+2, hide a 3-hour block, sample 50 completions, compare against forward fill and the true values), but no script for it exists in the repo. This issue builds that script as a short notebook, rehearses it, and records a backup video, so the demo cannot fail on stage. It is not a paired run, so it can use any GPU (or the presenter's Mac), and it reuses code we already have: `diffusion.trajectories.load_weights`, `eval.sampling.EvalSampler`, `eval.baselines.forward_fill`, and the plot style of `diffusion.trajectories_plot`.
+**Context.** The deck has a live-demo slide (slide 8 of the final deck: load Ext 1+2, hide a 3-hour block, sample 50 completions, compare against forward fill and the true values; the decks, `Presentation_Final.pptx` among them, left the repo on Dec 9), but no script for it exists in the repo. This issue builds that script as a short notebook, rehearses it, and records a backup video, so the demo cannot fail on stage. It is not a paired run, so it can use any GPU (or the presenter's Mac), and it reuses code we already have: `diffusion.trajectories.load_weights`, `eval.sampling.EvalSampler`, `eval.baselines.forward_fill`, and the plot style of `diffusion.trajectories_plot`.
 
 **Design (one notebook, about 60 lines)**
 1. **Load the model.** The sweep's Ext 1+2 at seed 42, random regime: run folder `ext1+2_random_seed42` (its `config.yaml` and `model.pt`, from Drive or `outputs/sweep/`). Check `model.pt`'s SHA-256 against `results/sweep_manifest.json` (`runs.random["ext1+2"]["42"].weights.sha256`, starting `4ae9c993`) before loading it with `load_weights(run_dir, device)`.
@@ -95,7 +95,7 @@
 **Deliverables**
 - `notebooks/M10-3_Live_Demo.ipynb`: steps 1–4, with the block's start hour as one variable at the top and a timing printout.
 - A backup screen recording of one full run (blocked hours 12–14), uploaded where the room can play it.
-- Slide 8 of `Docs/Presentation_2.pptx` titled "Live Demo — imputing one ICU patient", with a small QR code or link to the backup video.
+- Slide 8 of the final deck (`Presentation_Final.pptx`) titled "Live Demo — imputing one ICU patient", with a small QR code or link to the backup video.
 
 **Definition of Done**
 - [ ] The notebook runs top to bottom on a fresh runtime, checks the weights' SHA-256 before loading, and prints how long sampling took.

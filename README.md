@@ -376,7 +376,7 @@ patient-level calibration/test split, 90% intervals, started after `M8-2`'s plot
 
 ## Conformal intervals (M9-3)
 
-90% intervals around Ext 1+2's posterior, calibrated by patient on 1,000 splits of the test patients (`diffusion.posterior`, `diffusion.conformal`, [`results/conformal.md`](results/conformal.md)). Patient coverage is 89.9–90.1% on every run. Against the plain score, studentizing narrows the interval 22% (random) and 12% (block) at the same coverage. The width target, narrower than 2 × RMSE, is not met.
+90% intervals around Ext 1+2's posterior, calibrated by patient on 1,000 splits of the test patients (`diffusion.posterior`, `diffusion.conformal`, [`results/conformal.md`](results/conformal.md)). Patient coverage is 89.9–90.1% on every run. At d_model 64, against the plain score, studentizing narrows the interval 22% (random) and 12% (block) at the same coverage. The width target, narrower than 2 × RMSE, is not met on the random holdout; on block it is met over all patients only through the 12 test patients with a known bad value, so it is not asserted.
 
 Full section: [Docs/results.md, Conformal intervals (M9-3)](Docs/results.md#conformal-intervals-m9-3).
 
