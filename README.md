@@ -41,6 +41,8 @@ on Dec 9, came back byte for byte too, and the figure commands redraw the commit
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
 | `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band, qhat 2.311 from the other 794 test patients; inside it, HR 21 of 22, Na 5 of 5 and GCS 14 of 16 held-out values |
+| `uv run --group plots python -m diffusion.fan_plot --report` ¹ ³ | `results/fan_plots/fan_plots_report.*` (`.png`, `.pdf`, `.json`) | The final report's Figure 5: three of the five patients (137542, 139841, 140743) at print size, the same band; 25 of their 28 held-out values inside |
+| `uv run --group plots python -m diffusion.headline_plot` | `results/headline_forest.png`, `.pdf` | The final report's Figure 2: the six contrasts of its Table 2, each paired Δ with ± SE and 95% CI, from `results/headline.json` |
 
 ¹ Reads run folders in `outputs/`, which are not in Git (the weights are on the team's Google Drive).
 `diffusion.headline` and `diffusion.per_variable` run without them given `--skip-post-hoc`, which leaves
@@ -144,6 +146,7 @@ diffusion/     # training data feed, loop and random streams around the
                #   K=50 posterior mean and spread (posterior.py).           [M9-3]
                #   Conformal driver and report (conformal.py).              [M9-3]
                #   Fan plots with the 90% conformal band (fan_plot.py).     [M10-1]
+               #   The report's forest plot (headline_plot.py).             [M10-2]
 eval/          # EvalMasker / TrainMasker + masked, standardized metrics;
                #   EvalSampler (frozen-noise evaluation pass).              [M1-3]
                #   Mean and forward-fill baselines.                         [M2-3]
@@ -166,6 +169,8 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Inference latency, its table and figure (latency*).      [M8-2]
                #   Conformal intervals (conformal.json, conformal.md).      [M9-3]
                #   Fan plots and their record (fan_plots/).                 [M10-1]
+               #   The report's figures: forest plot (headline_forest.*),
+               #   architecture diagram (architecture.pdf).                 [M10-2]
 configs/       # frozen protocol config (config.yaml).
 tests/         # the pytest suite (uv run pytest); tests that need the raw
                #   Set A files skip themselves without them.
@@ -174,6 +179,7 @@ notebooks/     # the Colab and RunPod notebooks that ran M3's checks, the
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
+               #   The final report (final_report.tex, ACM sigconf).        [M10-2]
 Milestones/    # per-milestone GitHub issue breakdown (M00-M10).
 ```
 
@@ -521,7 +527,7 @@ Full section: [Docs/gpu_timing.md, The timing test (M6-2)](Docs/gpu_timing.md#th
 (Silva, Moody, Mark and Celi), under the
 [Open Data Commons Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/). The five
 patients' values in `results/trajectories/` are derived from it. Cite the challenge paper (Silva,
-Moody, Scott, Celi and Mark, *Predicting In-Hospital Mortality of Patients in ICU: The
+Moody, Scott, Celi and Mark, *Predicting In-Hospital Mortality of ICU Patients: The
 PhysioNet/Computing in Cardiology Challenge 2012*, Computing in Cardiology, 2012) and PhysioNet's
 standard citation (Pollard et al., *PhysioNet as a global platform for biomedical research*, Nature
 Health 1(8), 792–795, 2026, [doi:10.1038/s44360-026-00096-z](https://doi.org/10.1038/s44360-026-00096-z)).
