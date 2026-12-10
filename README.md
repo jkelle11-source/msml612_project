@@ -24,7 +24,7 @@ ways to reproduce one, from seconds on a laptop to hours on the paired GPU. Each
 **1. Rebuild a table from the committed records** (seconds, any machine). Each command rewrites its
 files from records already in `results/`. On Dec 8 every one gave back its committed numbers, and all but
 the gate's record its committed file byte for byte (²). The conformal record and the fan plots, rebuilt
-on Dec 9, came back byte for byte too.
+on Dec 9, came back byte for byte too, and the figure commands redraw the committed figures.
 
 | Command | Writes | What it reports |
 | --- | --- | --- |
@@ -33,7 +33,10 @@ on Dec 9, came back byte for byte too.
 | `uv run python -m diffusion.headline` ¹ | `results/headline.json`, `.md` | The paired table: base 0.2197 ± 0.0012, Ext 1 0.2195 ± 0.0010, Ext 2 0.2228 ± 0.0028, Ext 1+2 0.2186 ± 0.0005 |
 | `uv run python -m diffusion.ablation_table --ablation outputs/ablation --sweep-dir outputs/sweep` ¹ | `results/ablation.json`, `.md` | The ablation; Ext 1+2 at d_model 128: 0.2134 ± 0.0009 |
 | `uv run python -m diffusion.latency table` | `results/latency.md` | Inference time: 2.27 s per patient at 100 draws on the A100 |
+| `uv run --group plots python -m diffusion.latency_plot` | `results/latency.png`, `.pdf` | M8-2's figure: test MAE against inference time per patient |
 | `uv run python -m diffusion.per_variable` ¹ | `results/per_variable.json`, `.md` | Per-variable MAE; Ext 2's autocorrelation hypothesis, ρ = +0.22 (p = 0.52) |
+| `uv run --group plots python -m diffusion.per_variable_plot` | `results/per_variable_deltas.*`, `results/per_variable_autocorrelation.*` (`.png`, `.pdf`) | M9-2's figures: each variable's paired Δ, and Ext 2's Δ against autocorrelation |
+| `uv run --group plots python -m diffusion.trajectories_plot` | `results/trajectories/trajectories.png`, `.pdf` | M7-3's figure: five test patients' HR, sodium and GCS, imputed |
 | `uv run python -m diffusion.final_table` | `results/final.json`, `.md` | The final results table |
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
