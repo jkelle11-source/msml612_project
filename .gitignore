@@ -233,3 +233,6 @@ checkpoints/
 wandb/
 outputs/
 
+.claude/
+
+Presentation_Final.pptx
