@@ -1,3 +1,13 @@
+"""PhysioNet/CinC 2012 Set A, parsed into the dataset every step reads (M1-1).
+
+    uv run python -m data.physionet          # writes data/processed/physionet_set_a.npz
+
+Each record becomes a 48-hour by 35-feature grid with its observation mask and TSLO, the patients are
+split 70/10/20 (``data.split_seed``), and the values are z-scored with training-split statistics
+(PROJECT_PLAN §3.2). Known data-entry errors are kept as recorded; ``known_bad_values`` flags them
+(README, Dataset).
+"""
+
 import yaml
 import numpy as np
 import pandas as pd
@@ -43,8 +53,8 @@ def compute_tslo(mask):
     """Hours since each feature was last recorded (TSLO), ``(N, T, D)`` float32, from a ``(N, T, D)``
     mask.
 
-    0 at a recorded hour, then counting up by 1 an hour; a feature not yet recorded counts from the
-    first hour. Stored as the dataset's ``delta_obs``; Ext 2 never reads it, recomputing TSLO from
+    0 at a recorded hour, then counting up by 1 an hour; a feature not yet recorded reads h + 1 at
+    hour h, as if recorded the hour before the first, so it never exceeds 48. Stored as the dataset's ``delta_obs``; Ext 2 never reads it, recomputing TSLO from
     the conditioning mask instead (``models.time_encoding.tslo``), so held-out targets count as
     unrecorded.
     """

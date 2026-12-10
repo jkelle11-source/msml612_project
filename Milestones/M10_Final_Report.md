@@ -14,8 +14,8 @@
 
 ## Coordination notes
 - **Reproducibility is a graded line** (§7, "clean reproducible code," 20 pts). The README's command→result table is the artifact that proves it: a grader runs one command per variant and sees the reported number. Fixed/logged seeds and docstrings are part of the same score.
-- **The report structure is already fixed (§8)** — Introduction (the reproduction and the runtime plot stated up front, §7), Related Work, Method (Ext 1 honest framing, Ext 2 TSLO + true Time2Vec + why no attention bias, Ext 3 if done), Experiments (normalization, dual-mask, paired 5-seed, headline paired-Δ ± SE with 95% CIs and the extensions' gates, ablation, per-variable, runtime, coverage), Discussion (main effects vs. exploratory interaction; nulls as findings), Limitations, Conclusion/future work.
-- **Nulls stay stated as findings** (§3.5, §7). The Discussion frames flat contrasts as rigor, and Limitations names the real ones: patient-level exchangeability, grid vs. native-timestamp TSLO, reduced scale vs. published, single dataset, synthetic block missingness (one window shape on a fixed grid of 3-hour slots, which the block-aware regime also trains on), and holdouts that never depend on the values: every scored value is a recorded value hidden at random, so informative missingness (MAR, MNAR) is untested, and testing it is future work on a simulated mechanism (§8).
+- **The report structure is the course's outline (§8; settled at the M10-2 review, Dec 9)**, in the ACM template (`sigconf`), at most 8 pages — Abstract (the reproduction and the runtime results stated up front, §7), Problem Statement, Related Work, Architecture and Its Significance (Ext 1 honest framing, Ext 2 TSLO + true Time2Vec + why no attention bias, Ext 3 if done), Evaluation Results (normalization, dual-mask, paired 5-seed, headline paired-Δ ± SE with 95% CIs and the extensions' gates, main effects vs. exploratory interaction, nulls as findings, ablation, per-variable, runtime, coverage), Limitations and Future Scope.
+- **Nulls stay stated as findings** (§3.5, §7). The Evaluation Results frame flat contrasts as rigor, and Limitations and Future Scope names the real ones: patient-level exchangeability, grid vs. native-timestamp TSLO, reduced scale vs. published, single dataset, synthetic block missingness (one window shape on a fixed grid of 3-hour slots, which the block-aware regime also trains on), and holdouts that never depend on the values: every scored value is a recorded value hidden at random, so informative missingness (MAR, MNAR) is untested, and testing it is future work on a simulated mechanism (§8).
 - Cite the reused CSDI implementation and all references (§9) — this is its own graded line (10 pts).
 
 ---
@@ -53,7 +53,7 @@
 **Context.** The graded final report, following the fixed §8 structure. Josh + Sankha write it (Jake in support via the repo/reproducibility artifacts and figures), with all three doing a final review. The report's spine is the honest-performance story: reproduction + runtime as guaranteed wins, extension effects (including nulls) reported rigorously on top (§7).
 
 **Deliverables**
-- Final report following §8: Introduction (the reproduction and the runtime plot up front, §7), Related Work, Method (Ext 1/2/3), Experiments (normalization, dual-mask, paired 5-seed, headline paired-Δ ± SE with 95% CIs and the extensions' gates, ablation, per-variable, runtime, coverage), Discussion, Limitations (including the value-independent holdouts), Conclusion/future work.
+- Final report following §8, the course's outline (ACM `sigconf`, at most 8 pages; `Docs/final_report.tex`): Abstract (the reproduction and the runtime results up front, §7), Problem Statement, Related Work, Architecture and Its Significance (Ext 1/2/3), Evaluation Results (normalization, dual-mask, paired 5-seed, headline paired-Δ ± SE with 95% CIs and the extensions' gates, ablation, per-variable, runtime, coverage), Limitations and Future Scope (including the value-independent holdouts).
 - All figures/tables sourced from the frozen results (`M9-1`, `M9-2`, `M8-2`, `M9-3`).
 - Full reference list (§9) and the reused-CSDI citation.
 
@@ -72,7 +72,7 @@
 - **Blocked by:** `M9-4`
 - **Blocks:** —
 
-**Context.** The deck has a live-demo slide (slide 8 of `Docs/Presentation_2.pptx`: load Ext 1+2, hide a 3-hour block, sample 50 completions, compare against forward fill and the true values), but no script for it exists in the repo. This issue builds that script as a short notebook, rehearses it, and records a backup video, so the demo cannot fail on stage. It is not a paired run, so it can use any GPU (or the presenter's Mac), and it reuses code we already have: `diffusion.trajectories.load_weights`, `eval.sampling.EvalSampler`, `eval.baselines.forward_fill`, and the plot style of `diffusion.trajectories_plot`.
+**Context.** The deck has a live-demo slide (slide 8 of the final deck: load Ext 1+2, hide a 3-hour block, sample 50 completions, compare against forward fill and the true values; the decks, `Presentation_Final.pptx` among them, left the repo on Dec 9), but no script for it exists in the repo. This issue builds that script as a short notebook, rehearses it, and records a backup video, so the demo cannot fail on stage. It is not a paired run, so it can use any GPU (or the presenter's Mac), and it reuses code we already have: `diffusion.trajectories.load_weights`, `eval.sampling.EvalSampler`, `eval.baselines.forward_fill`, and the plot style of `diffusion.trajectories_plot`.
 
 **Design (one notebook, about 60 lines)**
 1. **Load the model.** The sweep's Ext 1+2 at seed 42, random regime: run folder `ext1+2_random_seed42` (its `config.yaml` and `model.pt`, from Drive or `outputs/sweep/`). Check `model.pt`'s SHA-256 against `results/sweep_manifest.json` (`runs.random["ext1+2"]["42"].weights.sha256`, starting `4ae9c993`) before loading it with `load_weights(run_dir, device)`.
@@ -95,7 +95,7 @@
 **Deliverables**
 - `notebooks/M10-3_Live_Demo.ipynb`: steps 1–4, with the block's start hour as one variable at the top and a timing printout.
 - A backup screen recording of one full run (blocked hours 12–14), uploaded where the room can play it.
-- Slide 8 of `Docs/Presentation_2.pptx` titled "Live Demo — imputing one ICU patient", with a small QR code or link to the backup video.
+- Slide 8 of the final deck (`Presentation_Final.pptx`) titled "Live Demo — imputing one ICU patient", with a small QR code or link to the backup video.
 
 **Definition of Done**
 - [ ] The notebook runs top to bottom on a fresh runtime, checks the weights' SHA-256 before loading, and prints how long sampling took.

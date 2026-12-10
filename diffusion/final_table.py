@@ -416,8 +416,8 @@ def markdown(record):
     if steps:
         worse = all(row["delta_without"]["mean"] > 0 for row in steps)
         lines += ["", "T's reads over all test patients are blown up by two held-out pH entries whose records show "
-                  "the model an impossible pH reading (README, Caveat: the T table). Without the bad-value patients, "
-                  "both records among them, "
+                  "the model an impossible pH reading (README, The ablation: \"Caveat: the T table\"). Without the "
+                  "bad-value patients, both records among them, "
                   + " and ".join(f"T {row['value']} is {signed(row['delta_without']['mean'])} ± "
                                  f"{row['delta_without']['se']:.4f}" for row in steps)
                   + f" against T {steps[0]['against']}" + (": worse, as over all patients." if worse else ".")]

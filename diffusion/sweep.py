@@ -305,6 +305,10 @@ def main(argv=None):
     sweep(config, load_dataset(args.dataset), out, args.tag, device, todo, args.holdouts or config["sweep"]["holdouts"],
           args.epochs, paired=not args.unpaired, wandb_mode=args.wandb, config_path=args.config,
           log=lambda line: print(line, flush=True))
+    if args.unpaired:                       # the results store refuses unpaired runs (M10-1 review)
+        print(f"done: each run's test scores are in {out}/<run>/scores_test_<holdout>_<fraction>.json; the results "
+              f"store takes paired runs only", flush=True)
+        return
     seeds = "" if args.seeds is None else " --seeds " + " ".join(map(str, args.seeds))
     print(f"done: collect and check them with  uv run python -m diffusion.results --tag {args.tag}{seeds}", flush=True)
 

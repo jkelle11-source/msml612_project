@@ -1,3 +1,8 @@
+"""The frozen evaluation holdouts and the training masker (M1-3, PROJECT_PLAN §3.1): ``EvalMasker``
+(random), ``BlockEvalMasker`` (block, M2-4), ``OffGridBlockEvalMasker`` (block off the slot grid, M6-3),
+and ``TrainMasker``, a fresh conditioning/target split every step. ``block_targets`` is the slot walk
+``BlockEvalMasker`` and ``TrainMasker``'s ``mix`` share."""
+
 from pathlib import Path
 
 import numpy as np

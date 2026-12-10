@@ -1,3 +1,7 @@
+"""``EvalSampler`` (M2-1, PROJECT_PLAN §3.3): one evaluation pass of the reused CSDI sampler, its noise
+re-seeded from the frozen ``protocol.eval_sampling_seed`` at the start of every pass, at a frozen batch
+size."""
+
 from pathlib import Path
 
 import numpy as np

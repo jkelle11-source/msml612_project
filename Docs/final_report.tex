@@ -1,0 +1,868 @@
+\documentclass[sigconf]{acmart}
+% amssymb removed: acmart's fonts (newtxmath) already provide \mathbb and the AMS symbols, and
+% loading amssymb on top of them stops compilation with "Command \Bbbk already defined".
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+% Lets a tight line stretch a little rather than run into the margin.
+\setlength{\emergencystretch}{1.5em}
+% Figures: on Overleaf they sit in figures/; in the repository they are the generated files in
+% results/, so the report compiles from Docs/ as it is (tectonic final_report.tex).
+\graphicspath{{figures/}{../results/}{../results/fan_plots/}}
+
+\begin{document}
+
+\title{Missingness-Aware Diffusion Imputation for Clinical Time Series}
+\subtitle{Extending CSDI with a Learned Missingness Embedding and Time-Since-Last-Observation Encoding}
+
+\author{Jacob Keller}
+\affiliation{%
+  \institution{University of Maryland}
+  \city{College Park}
+  \country{USA}
+}
+
+\author{Sankhasubhra Ghosal}
+\affiliation{%
+  \institution{University of Maryland}
+  \city{College Park}
+  \country{USA}
+}
+
+\author{Joshua Olumese}
+\affiliation{%
+  \institution{University of Maryland}
+  \city{College Park}
+  \country{USA}
+}
+
+% Place course, group, and date in the header/footnote metadata
+\acmConference[MSML612: Deep Learning]{Final Project Report, Group 1}{December 10, 2026}{University of Maryland, College Park}
+
+\begin{abstract}
+Patient records from intensive care units (ICUs) have many missing values. In the PhysioNet 2012
+dataset, about 80\% of the hourly values are missing, and the gaps are not random. Most clinical
+prediction models need complete inputs, so the gaps must first be filled in, a task called
+\emph{imputation}. In this project we reproduce CSDI, a diffusion model that fills gaps by sampling
+many possible values, and so also shows how uncertain it is. We then add two extensions to it. The
+first is a learned embedding of the missingness pattern that looks across both time and variables.
+The second tells the model, for each variable, how many hours have passed since it was last
+measured. To keep the comparison fair, every model is trained on the same five random seeds and
+compared with the base model seed by seed. Our reproduced CSDI reaches a mean absolute error (MAE)
+of 0.2197 on standardized values, against 0.217 in the original paper. This is 51\% lower than
+forward fill and 18\% lower than our run of BRITS, a recurrent neural network method. Neither
+extension gives a clear gain: no extension's 95\% confidence interval allows a gain larger than
+0.0053. The extensions add at most 0.3\% to inference time. Our best model is the combined model
+with a wider network (128 channels instead of 64), with an MAE of 0.2134 at 1.43 times the inference
+time of the default width. The base model was not trained at this width, so this gain comes from the
+larger network, not from the extensions. Finally, a patient-level conformal step turns the combined
+model's samples into 90\% intervals that meet their coverage target on unseen test patients and are
+22\% narrower than intervals that ignore the samples' spread.
+\end{abstract}
+
+\maketitle
+
+% =====================================================================================================
+\section{Problem Statement}
+% =====================================================================================================
+
+\subsection{Missing values in ICU records}
+\label{sec:gaps}
+
+Patients in an intensive care unit are watched closely. Monitors and nurses record vital signs
+such as heart rate and blood pressure, and the lab runs blood tests such as sodium and creatinine.
+Even so, the records have large gaps. We use Set~A of the PhysioNet/\allowbreak{}Computing in
+Cardiology Challenge 2012 dataset~\cite{silvaData2012, silva2012}, available from
+PhysioNet~\cite{pollard2026}, which holds 4,000 ICU stays. For each stay we keep the first 48 hours
+and 35 variables on an hourly grid, so every patient becomes a table with 48 rows (hours) and 35
+columns (variables). About 80\% of the cells in these tables are empty.
+
+The gaps are not random. Vital signs are recorded almost every hour, while most lab tests are
+drawn only a few times a day. Some variables are never measured during a stay. At other times,
+many variables go missing together for several hours. So whether a value is missing depends
+strongly on which variable it is and on the time.
+
+\subsection{Why the gaps matter}
+\label{sec:why}
+
+Many tools built on ICU data, such as models that predict death in hospital or warn early of
+sepsis, expect a complete table as input. The gaps must therefore be filled first, and the quality
+of that step affects everything built on top of it.
+
+Simple methods are common. \emph{Mean imputation} fills each gap with the average of that variable
+over all training patients. \emph{Forward fill} copies the last value that was measured. Both are
+fast, but both have clear problems. Mean imputation ignores the patient: every patient gets the
+same value. Forward fill ignores trends: if a patient's blood pressure is falling, forward fill
+keeps the old, higher value until the next reading. Neither method uses the other variables, even
+though many of them move together. And neither says how sure it is, so a filled value that is a
+good guess looks exactly like one that is a poor guess.
+
+A useful imputation method for ICU data should therefore (1) use the patient's own values, across
+time and across variables, and (2) give a range of likely values, not only a single guess.
+
+\subsection{Task definition}
+
+For one patient, let $X \in \mathbb{R}^{T \times D}$ be the table of values, with $T = 48$ hours
+and $D = 35$ variables, and let $M \in \{0,1\}^{T \times D}$ be the observation mask:
+$M_{t,d} = 1$ if variable $d$ was measured at hour $t$, and $M_{t,d} = 0$ if it was not. The task
+is to estimate the missing entries of $X$ (where $M_{t,d} = 0$) from the observed ones. We want
+more than one guess for each entry: the model should give a distribution of likely values, so that
+we can report an estimate (the median of the samples) and a range around it.
+
+The true values behind real gaps are never known, so a model cannot be scored on them. We therefore
+take values that were in fact recorded, hide them from the model, and check how close the model's
+estimates come to them. The patients are split into training (70\%), validation (10\%) and test
+(20\%) sets, so the 800 test patients are never seen in training. For each test patient we hide
+10\% of the recorded values, in two ways:
+\begin{itemize}
+  \item \textbf{Random:} the hidden values are scattered at random over the table.
+  \item \textbf{Block:} the hidden values come in 3-hour windows that cover all 35 variables, like
+        a period in which nothing about the patient was recorded.
+\end{itemize}
+The hidden values are chosen once and are the same for every model, so all models are scored on
+exactly the same targets. Each variable is standardized (z-scored) with the mean and standard
+deviation of the training patients. The main metric is the mean absolute error (MAE) between the
+estimates and the hidden values, in these standardized units. This is the metric the CSDI paper
+reports~\cite{tashiro2021}, so our numbers can be compared with its published result.
+
+\subsection{Starting point and research questions}
+\label{sec:questions}
+
+Our starting point is CSDI~\cite{tashiro2021}, a conditional diffusion model for imputation. CSDI
+learns to turn random noise into values for the gaps, step by step, guided by the values that were
+observed. Running it many times gives many possible fills for the same gaps: their median is the
+estimate, and their spread shows the uncertainty. This meets both needs above. On PhysioNet 2012
+with 10\% of values hidden, CSDI reports an MAE of 0.217, better than earlier deep learning methods
+such as BRITS~\cite{cao2018}.
+
+CSDI treats missingness in a simple way, in two respects:
+\begin{enumerate}
+  \item It receives the missingness mask only as a raw 0/1 input, one entry at a time. Its
+        attention layers can use this input, but no part of the model is built just to read the
+        \emph{pattern} of the gaps, for example that a whole 3-hour block is missing across all
+        variables.
+  \item It tells the model the time only as the hour number (0 to 47). It does not say how long
+        ago each variable was last measured. A heart rate measured one hour ago is a much better
+        guide than one measured ten hours ago, and earlier models such as GRU-D~\cite{che2018} use
+        this \emph{time since last observation} directly.
+\end{enumerate}
+
+This project asks whether addressing these two points makes CSDI more accurate. We set four
+questions, and a fifth as a stretch goal:
+\begin{enumerate}
+  \item \textbf{Reproduction.} Can we reproduce CSDI's result on our own data split? We set the bar
+        at an MAE of at most 0.24 with 10\% of values hidden, averaged over at least three seeds,
+        which is within about 10\% of the published 0.217. No extension result counts until the
+        base model passes this bar.
+  \item \textbf{Extension 1: missingness pattern.} Does a learned embedding of the missingness
+        mask, which looks across both time and variables, lower the MAE? We expect it to help most
+        on the block holdout.
+  \item \textbf{Extension 2: time since last observation.} Does an encoding of the hours since each
+        variable was last measured lower the MAE? We expect it to help most on vital signs that
+        change smoothly from hour to hour, such as heart rate and systolic blood pressure.
+  \item \textbf{Cost.} How much extra training and inference time does each change add, for the
+        accuracy it gives?
+  \item \textbf{Calibrated uncertainty (stretch).} Can CSDI's samples be turned into intervals that
+        contain the true value as often as they claim?
+\end{enumerate}
+
+Answering these questions fairly is harder than it looks. The gains we hoped for, about 0.01 to
+0.02 MAE, are the size of change a different random seed alone can cause, so we train every model on
+the same five seeds and compare them seed by seed (Section~\ref{sec:setup}). When an extension does
+not help, we report that as a finding.
+
+% =====================================================================================================
+\section{Related Work}
+% =====================================================================================================
+
+\subsection{Imputing clinical time series}
+
+Mean imputation and forward fill are still common in clinical pipelines, and we use both as
+baselines. Lipton et al.~\cite{lipton2016} showed that missingness itself carries information in
+ICU data: adding missingness indicators to a recurrent network improved the classification of
+clinical time series, because whether a test was ordered says something about the patient.
+GRU-D \cite{che2018} feeds a recurrent network the mask and the time since each variable was last
+observed, and decays its inputs and hidden state with that time. BRITS \cite{cao2018} treats the
+missing values as variables of a bidirectional recurrent network, so a fill draws on values both
+before and after the gap. V-RIN \cite{mulyadi2022} adds a variational model of each imputed value's
+uncertainty. Generative approaches include GRUI-GAN \cite{luo2018} and GP-VAE \cite{fortuin2020};
+SAITS \cite{du2023} replaces recurrence with self-attention, and mTAN \cite{shukla2021} learns
+embeddings of continuous time for irregularly sampled data.
+
+\subsection{Diffusion models for imputation}
+
+Diffusion models learn to turn noise into data by reversing a gradual noising process
+\cite{ho2020, song2019}. CSDI \cite{tashiro2021} conditions every denoising step on the observed
+values and uses attention across time and across variables; because it draws many samples, it gives
+a distribution for each missing value. It reported an MAE of 0.217 on PhysioNet 2012, lower than
+BRITS and V-RIN. Later work changed the denoiser: SSSD \cite{alcaraz2022} uses structured state
+space layers for long-range dependencies, and PriSTI \cite{liu2023} extracts a coarse prior from the
+observed values to guide attention. CFMI \cite{simkus2025} uses conditional flow matching instead
+and, in its comparison, reran CSDI on PhysioNet 2012 at an MAE of 0.228. These works improve the
+denoiser; we keep CSDI's denoiser unchanged and ask whether it gains from being told more about the
+missingness itself.
+
+\subsection{Missingness, elapsed time and calibration}
+
+Rubin \cite{rubin1976} distinguished data missing completely at random, missing at random, and
+missing not at random. ICU missingness is often not completely at random, since tests are ordered
+because of the patient's condition \cite{lipton2016}. Models take in this information through the
+mask \cite{lipton2016, che2018, cao2018}, which CSDI also receives one entry at a time, or through
+elapsed time, as in GRU-D's decay \cite{che2018} and continuous-time encodings such as Time2Vec
+\cite{kazemi2019}. Our Extension~1 learns an embedding of the whole mask pattern, and Extension~2
+encodes the time since last observation with Time2Vec. For calibration, conformal prediction
+\cite{vovk2005, angelopoulos2021} turns a model's outputs into intervals with a coverage guarantee,
+and Zaffran et al. \cite{zaffran2023} showed that its coverage can vary with the pattern of missing
+values; our stretch goal applies it to CSDI's samples, per patient.
+
+\subsection{Seed variance in benchmarks}
+
+Data sampling, weight initialization and hyperparameter choices each change benchmark results
+markedly, enough to affect which of two methods looks better \cite{bouthillier2021}, and in deep
+reinforcement learning results change with the random seed alone \cite{henderson2018}. For
+imputation on PhysioNet 2012, Qian et al.~\cite{qian2025} show that the way evaluation values are
+masked changes the measured accuracy markedly. Results there are usually a mean and spread over a
+few runs, often five (SADI \cite{dai2024} uses seeds 42 to 46, as we do). We also freeze the
+evaluation masks and pair runs by seed, so that differences of about 0.01 stand out from seed noise.
+
+% =====================================================================================================
+\section{Architecture and Its Significance}
+% =====================================================================================================
+
+Figure~\ref{fig:architecture} shows the model. We reuse the official CSDI
+implementation~\cite{tashiroCode}, copied into our repository at a pinned commit with every changed
+line marked, and change three things: how training values are hidden, and two optional inputs to its
+denoiser. The four variants (base, Extension~1, Extension~2, and both) are one model with two
+switches; with both off, it is exactly the reproduced base model. This is what makes every
+difference attributable: the variants share the base, its seeds and its starting weights, and each
+extension starts as base (Section~\ref{sec:gates}), so a paired difference measures the information
+an extension adds and nothing else.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.64\textwidth]{architecture.pdf}
+  \caption{The model. Base CSDI (grey) is reused unchanged; each extension (blue) reads only the
+  conditioning mask, and its output, scaled by a gate that starts at zero, is added to the
+  denoiser's input.}
+  \Description{A block diagram. Noisy and visible values pass through an input projection, a sum,
+  four residual blocks with time and feature attention, and a noise prediction. Below, the
+  conditioning mask feeds the missingness encoder and, through the hours since each variable was
+  last seen, the Time2Vec encoder; each output is multiplied by a gate and added at the sum.}
+  \label{fig:architecture}
+\end{figure*}
+
+\subsection{Base CSDI (reused)}
+\label{sec:base}
+
+CSDI~\cite{tashiro2021} is a conditional denoising diffusion model~\cite{ho2020}. In training, some
+of a patient's recorded values are hidden as targets and the rest are given to the model. Noise is
+added to the targets at a random step of $T = 50$, under a quadratic schedule, and a denoiser learns
+to predict that noise from the noisy targets and the visible values. To impute, the model starts
+from pure noise at the hidden positions and removes it step by step, guided by the visible values;
+each pass gives one sample, and the median of 100 samples is the estimate. The denoiser has four
+residual layers with 64 channels, and each layer attends first across the 48 hours of each variable
+and then across the 35 variables at each hour, so an estimate can draw on the variable's own history
+and on the other variables at the same time. Side information tells every position its hour (a
+sinusoidal embedding of 0 to 47), its variable (a learned embedding) and whether it is visible (the
+mask, as one more input channel).
+
+We kept all of this as published (schedule, loss, sampler, layer sizes, eight attention heads), so
+our reproduction is measured against the setup that produced the paper's 0.217. The one part we
+replaced is the training mask. The original draws the values to hide from the global random number
+generators, so an extension's extra weights would change which values are hidden and break the
+seed-by-seed pairing. Ours uses its own seeded generator with the original's rule: a share of each
+patient's recorded values, drawn uniformly between 0 and 1. In the block-aware regime, a random half
+of the training samples hide that share as whole 3-hour windows across all 35 variables instead.
+
+\subsection{Extension 1: learned missingness embedding}
+
+CSDI sees the mask one entry at a time. Extension~1 adds a small encoder that reads the whole
+conditioning mask as a pattern. Like the denoiser, it keeps one token per (hour, variable): the mask
+bit projected to 64 channels, plus learned embeddings of the variable and of the hour. Two pairs of
+Transformer layers then attend over the 48 hours of each variable and over the 35 variables at each
+hour. Attending across variables is the point: a block in which every variable is missing for three
+hours is a structure across variables, which an encoder that attends only over time cannot see. The
+output, one 64-channel vector per (hour, variable), is added to the denoiser's input after its first
+projection, like a positional encoding. Extension~1 adds 106,305 weights to base's 414,065 (+26\%).
+Base already receives the mask, so Extension~1 tests whether a learned, structural reading of it
+adds anything; a null result was a possible outcome from the start.
+
+\subsection{Extension 2: time since last observation}
+
+For variable $d$ at hour $t$, let $\delta_{t,d}$ be the hours since $d$ was last visible to the
+model (GRU-D's recency signal~\cite{che2018}): 0 at a visible value, one more each hour after it,
+and $t + 1$ before the variable's first visible value. On our hourly grid the hour index is regular,
+but $\delta$ is not: it jumps wherever a variable goes unmeasured, and differs between variables.
+Extension~2 embeds it with a true Time2Vec encoding~\cite{kazemi2019}: one linear feature,
+$\omega_0 \delta + \varphi_0$, and 15 periodic ones, $\sin(\omega_k \delta + \varphi_k)$ for
+$1 \le k \le 15$, concatenated. It then projects them to 64 channels, with one projection shared by every (hour, variable), and adds the
+result to the denoiser's input as Extension~1 does (1,121 extra weights). We add it to the input
+rather than as a bias inside attention, so that the attention stays exactly as published and base
+and Extension~2 differ only in the information added. Both extensions read only the conditioning
+mask, never a precomputed $\delta$, which would count the hidden targets as observed and so tell the
+model where they are.
+
+\subsection{Gates that start at zero}
+\label{sec:gates}
+
+Each extension's output is multiplied by a learned scalar gate that starts at 0, as in
+ReZero~\cite{bachlechner2021}. Untrained, each encoder's output is larger than the denoiser input it
+is added to (root mean square 1.0 against 0.62 for Extension~1, and 1.26 against 0.67 for
+Extension~2), so without the gate an extension would disrupt the start of training for a reason
+unrelated to its idea. With it, every variant starts out computing exactly what base computes, and
+an extension's output enters only as far as training finds it useful. A null result therefore cannot
+come from a bad start.
+
+\subsection{Extension 3: patient-level conformal intervals}
+\label{sec:conformal}
+
+CSDI's samples spread out where the model is unsure, but nothing makes a band drawn from them contain
+the truth as often as it claims: Section~\ref{sec:uncertainty} finds that a 90\% band of the samples
+covers 86.5\%. Split conformal prediction~\cite{vovk2005, angelopoulos2021} corrects this after
+training, with a set of calibration patients. From 50 samples per test patient we take each hidden
+position's mean $\hat\mu$ and standard deviation $\hat\sigma$, and score a held-out value $x$ by how
+many standard deviations it lies from the mean, $s = |x - \hat\mu| / (\hat\sigma + \varepsilon)$
+($\varepsilon$ guards a zero spread). The values of one patient are not
+exchangeable, but patients are, since the test split was drawn at random, so the guarantee is stated
+per patient. A patient's score is the 90th percentile of its values' scores, and $\hat q$ is the
+$\lceil 0.9(n+1) \rceil$-th smallest of $n$ calibration patients' scores. The interval
+$\hat\mu \pm \hat q(\hat\sigma + \varepsilon)$ then puts at least 90\% of a new patient's held-out
+values inside it with probability at least 90\%. Because it scales with $\hat\sigma$, it is narrow
+where the samples agree and wide where they do not.
+
+\subsection{Significance}
+
+The two extensions target the two simplifications of Section~\ref{sec:questions}: the pattern of the
+gaps across variables, and how stale each value is. The conformal step uses the spread that CSDI
+computes but its evaluation discards, giving each imputed value a range with a guarantee, which is
+what a user of imputed values needs (Section~\ref{sec:why}).
+
+% =====================================================================================================
+\section{Evaluation Results}
+% =====================================================================================================
+
+\subsection{Experimental setup}
+\label{sec:setup}
+
+\textbf{Training.} Every model uses CSDI's published PhysioNet configuration
+\cite{tashiro2021, tashiroCode} (Section~\ref{sec:base}; the noise schedule's $\beta$ runs from
+$10^{-4}$ to 0.5), trained with Adam at a learning rate of $10^{-3}$, cut by a factor of 10 at epochs
+150 and 180 of 200, with a batch size of 16. Each run keeps its final weights, as the original does.
+We train in two \emph{regimes}: in the \emph{random} regime the hidden values are scattered, and in
+the \emph{block-aware} regime half the training samples hide 3-hour windows across all variables
+instead, matching the block holdout. All four variants are trained in the random regime; base and
+Extension~1 are also trained in the block-aware regime, which is where Extension~1's main test is
+read. Every paired run trained and was scored on one GPU model (NVIDIA A100, 80 GB).
+
+\textbf{Scoring.} Each model fills the frozen test holdouts with the median of 100 samples. Its
+MAE is computed over the 26,027 hidden values of the 800 test patients, in standardized units.
+
+\textbf{Paired comparison.} Every variant is trained on seeds 42 to 46. Within one seed, the
+variants share the data order, the training masks, the diffusion noise and the initial weights of
+the shared layers (only Extension~1's dropout cannot be shared), so the per-seed difference in MAE,
+$\Delta$, isolates the extension. We report the mean $\Delta$ over seeds with its standard error
+(SE) and a 95\% confidence interval (CI) from the $t$-distribution with 4 degrees of freedom. A
+negative $\Delta$ is a gain. We decided before seeing results that a $\Delta$ counts as an effect
+only if $\Delta \pm \text{SE}$ does not cross 0. This bar is weak: with no real effect, it is crossed
+about 37\% of the time at 5 seeds. We therefore also state whether the 95\% CI excludes 0, and treat
+that as the stronger evidence.
+
+\textbf{Known bad values.} Twelve of the 800 test patients have physiologically impossible values in
+their records, such as a pH of 733. We keep them in every headline number and also report each
+contrast without them. For the main contrasts, that second read was chosen after the results were
+seen, so it changes no verdict.
+
+\subsection{Reproduction and comparison with baselines}
+
+Base CSDI first passed the reproduction bar on a separate set of three-seed runs, with an MAE of
+$0.222 \pm 0.004$, under the 0.24 threshold. Table~\ref{tab:baselines} compares the final five-seed
+base model with the baselines. Our base CSDI reaches $0.2197 \pm 0.0012$ with 10\% of values hidden
+at random, within 1.2\% of the published 0.217 and closer to it than the independent rerun reported
+by CFMI \cite{simkus2025}. It stays close to the paper as more values are hidden: 0.3097 against
+0.301 at 50\% and 0.4800 against 0.481 at 90\%.
+
+CSDI's MAE is 51\% lower than forward fill's, and 18\% lower than that of BRITS, which we retrained
+on our split. The gap to BRITS grows under the block holdout, to 21\% (0.3691 against 0.4692), where
+BRITS is barely better than forward fill. Every method does worse on the block holdout. Inside a
+hidden window nothing is visible, so a missing value cannot be read from the other variables at the
+same hour, and the nearest visible value of the same variable is further away. One recorded pH of
+733 among the block targets also adds about 0.02 to every model's block MAE
+(\texttt{results/\allowbreak{}headline.md}), most of mean imputation's gap between the two holdouts.
+
+\begin{table}[t]
+  \caption{Test MAE (standardized) with 10\%, 50\% and 90\% of recorded values hidden at random, and
+  10\% in 3-hour blocks. Our CSDI and BRITS: mean $\pm$ SE over seeds 42--46; cited rows as
+  published.}
+  \label{tab:baselines}
+  \small
+  \setlength{\tabcolsep}{2.5pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lcccc}
+    \toprule
+    Model & 10\% random & 10\% block & 50\% & 90\% \\
+    \midrule
+    Mean imputation      & 0.7053 & 0.7338 & 0.7132 & 0.7108 \\
+    Forward fill         & 0.4487 & 0.4786 & 0.4881 & 0.5908 \\
+    BRITS (our run)      & 0.2667\,{\scriptsize$\pm$0.0010} & 0.4692\,{\scriptsize$\pm$0.0023}
+                         & 0.4206\,{\scriptsize$\pm$0.0037} & 0.5382\,{\scriptsize$\pm$0.0020} \\
+    V-RIN \cite{tashiro2021}      & 0.271\,{\scriptsize$\pm$0.001} & -- & 0.365\,{\scriptsize$\pm$0.002}
+                                  & 0.606\,{\scriptsize$\pm$0.006} \\
+    CSDI \cite{tashiro2021}       & 0.217\,{\scriptsize$\pm$0.001} & -- & 0.301\,{\scriptsize$\pm$0.002}
+                                  & 0.481\,{\scriptsize$\pm$0.003} \\
+    CSDI rerun \cite{simkus2025}  & 0.228 & -- & 0.319 & 0.530 \\
+    \midrule
+    \textbf{CSDI base (ours)} & \textbf{0.2197}\,{\scriptsize$\pm$0.0012} & \textbf{0.3691}\,{\scriptsize$\pm$0.0006}
+                              & \textbf{0.3097}\,{\scriptsize$\pm$0.0010} & \textbf{0.4800}\,{\scriptsize$\pm$0.0017} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Effect of the extensions}
+\label{sec:effects}
+
+Table~\ref{tab:contrasts} and Figure~\ref{fig:forest} give the paired differences from base. No
+extension gives a gain. None of the contrasts clears zero as a gain, and none has a 95\% CI that
+excludes zero. Of the ten contrasts against base (the six shown, and four that score variants on
+their other holdout, in \texttt{results/\allowbreak{}final.md}), four are SE-separated, all of them in
+the direction of harm.
+
+\begin{itemize}
+  \item \textbf{Extension 1} changes the MAE on the random holdout by $-0.0002 \pm 0.0018$, and in
+        its main test (block-aware training, block holdout) by $+0.0007 \pm 0.0009$.
+        The setting it was designed for shows no gain, so the checks we had fixed in advance for a gain
+        there (a copy shown an all-ones mask, against its 26\% extra weights, and a block holdout off the
+        training grid) were not needed: a null leaves no gain to attribute.
+  \item \textbf{Extension 2} is worse than base by $+0.0031 \pm 0.0019$, a harm that clears zero by
+        $\pm$ SE but is not established at 95\%. On heart rate, one of its two target variables, it is slightly
+        worse ($+0.0008 \pm 0.0005$); on systolic arterial pressure it has no effect.
+  \item \textbf{Both together} have the lowest mean MAE of the four variants, 0.2186, but the
+        difference from base, $-0.0011 \pm 0.0013$, is not separated from zero.
+\end{itemize}
+
+Because the seeds are paired, these null results are narrow. The 95\% CIs rule out a gain larger
+than 0.0053 for Extension~1 (0.0018 in its block test), 0.0021 for Extension~2 and 0.0047 for the
+combined model, all below the 0.01 we hoped for. Table~\ref{tab:contrasts} also gives each gate's
+size after training, $|g|$ (Section~\ref{sec:gates}): training scaled Extension~1's encoder up to
+about 0.2 ($0.203 \pm 0.025$ in the random regime), while Extension~2's gate moved only to 0.04--0.05
+($0.050 \pm 0.003$). A gate's size says how far an encoder's output was scaled up, not whether it
+helped; that is read from $\Delta$ alone.
+
+Why might neither extension help? Both add information the base model can partly work out itself.
+CSDI receives the mask, and its attention across variables can see which values are missing at the
+same hour, much of what a block looks like; the time since a variable was last seen follows from the
+mask too, and its attention across hours can learn it. And the dense vital signs, where Extension~2
+was expected to help most, are rarely more than an hour or two stale. This is an explanation we did
+not test.
+
+The exploratory interaction contrasts suggest that the two extensions together do better than
+their separate effects add up to (for example, $-0.0041 \pm 0.0014$ on the random holdout). Without
+the twelve bad-value patients, however, only one of the six interaction contrasts stays separated
+and none has a CI that excludes zero, so we do not claim an interaction.
+
+\begin{table}[t]
+  \caption{Paired $\Delta$ in test MAE from base (negative is a gain), seeds 42--46, and the mean
+  size of each extension's gate, $|g|$ (Ext 1+2: mask; time encoder). B: block-aware training, block
+  holdout; other rows: random training and holdout. Gate SEs: \texttt{results/headline.md}.}
+  \label{tab:contrasts}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lccc}
+    \toprule
+    Contrast & $\Delta \pm$ SE & 95\% CI & $|g|$ \\
+    \midrule
+    Ext 1 $-$ base          & $-0.0002 \pm 0.0018$ & $[-0.0053, +0.0049]$ & 0.203 \\
+    Ext 2 $-$ base          & $+0.0031 \pm 0.0019$ & $[-0.0021, +0.0083]$ & 0.050 \\
+    Ext 1+2 $-$ base        & $-0.0011 \pm 0.0013$ & $[-0.0047, +0.0024]$ & 0.202; 0.040 \\
+    Ext 1 $-$ base (B)      & $+0.0007 \pm 0.0009$ & $[-0.0018, +0.0031]$ & 0.172 \\
+    Ext 2 $-$ base, HR      & $+0.0008 \pm 0.0005$ & $[-0.0005, +0.0021]$ & 0.050 \\
+    Ext 2 $-$ base, SysABP  & $+0.0001 \pm 0.0005$ & $[-0.0014, +0.0016]$ & 0.050 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{headline_forest.pdf}
+  \caption{The contrasts of Table~\ref{tab:contrasts}: thick bars $\pm$ SE, thin bars the 95\% CI;
+  filled points clear zero by $\pm$ SE. Dashed: the targeted gain of 0.01.}
+  \Description{A forest plot of six contrasts. Every interval crosses zero or sits beside it, and
+  none reaches the targeted gain of 0.01; the two filled points, Extension 2 and Extension 2 on
+  heart rate, lie on the harm side.}
+  \label{fig:forest}
+\end{figure}
+
+\subsection{Ablation: model size, diffusion steps and encoder depth}
+
+In the ablation (Table~\ref{tab:ablation}), widening the network is the only change that helps. At 128 channels the combined model is better
+than at 64 by $-0.0048 \pm 0.0010$, with a 95\% CI that excludes zero, and its MAE over these three
+seeds, 0.2134, is below the published 0.217. 256 channels are also better than 64
+($-0.0038 \pm 0.0007$), but not better than 128 (paired difference $+0.0010 \pm 0.0009$), so 128 is
+the best configuration. Base CSDI was not trained at 128 channels, so this gain belongs to the wider
+network, not to the extensions.
+
+More diffusion steps made the model worse. Over all test patients, two hidden pH values, in records
+that show the model an impossible pH reading, make the 100- and 200-step runs blow up (to an MAE of
+4,152 at 200 steps), so Table~\ref{tab:ablation} reports these two rows, and the default beside
+them, without the twelve bad-value patients; they are worse than 50 steps either way. A likely
+reason is the noise schedule, which we kept fixed: with 200 steps, 91 of them are spent where the
+data's signal is under 5\%, against 8 of 50. Changing the depth of the mask encoder from 2 layers to
+1 or 3 had no clear effect, in the combined model and in Extension~1 trained block-aware.
+
+\begin{table}[t]
+  \caption{Ablation on the combined model, seeds 42--44, random holdout. $\Delta$ is paired against
+  the default (64 channels, 50 steps, 2 encoder layers) on the same patients; 95\% CIs at 2 degrees
+  of freedom. ``Worse, not at 95\%'': $\Delta \pm$ SE clears 0, the CI does not.}
+  \label{tab:ablation}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lccl}
+    \toprule
+    Setting & MAE & $\Delta \pm$ SE & Verdict \\
+    \midrule
+    Default (64 ch.)       & 0.2182 & --                   & -- \\
+    \textbf{128 channels}  & \textbf{0.2134} & $\mathbf{-0.0048 \pm 0.0010}$ & gain, CI excl.\ 0 \\
+    256 channels           & 0.2144 & $-0.0038 \pm 0.0007$ & gain, CI excl.\ 0 \\
+    1 encoder layer        & 0.2191 & $+0.0009 \pm 0.0004$ & worse, not at 95\% \\
+    3 encoder layers       & 0.2203 & $+0.0021 \pm 0.0026$ & no effect \\
+    \midrule
+    Default$^{*}$          & 0.2173 & --                   & -- \\
+    100 steps$^{*}$        & 0.2291 & $+0.0118 \pm 0.0080$ & worse, not at 95\% \\
+    200 steps$^{*}$        & 0.2538 & $+0.0365 \pm 0.0095$ & worse, not at 95\% \\
+    \bottomrule
+  \end{tabular}}
+
+  \smallskip
+  \footnotesize $^{*}$Without the 12 test patients with known bad values.
+\end{table}
+
+\subsection{Results by variable}
+
+To check whether the extensions help on some variables though not overall, we compared the combined
+model with base on each of the 35 variables (\texttt{results/\allowbreak{}per\_variable.md}). The
+combined model has a slightly lower mean error on 21 of them. Its difference clears zero by $\pm$~SE on 15 variables, 12 as gains and 3
+as harms; with no true effect and 5 seeds, about 13 of 35 would clear it by chance. The 95\% CI
+excludes zero on 4 variables (PaO$_2$, systolic arterial pressure, non-invasive systolic pressure and
+creatinine), against about 2 expected by chance. All four are gains, about twice what chance gives.
+That is weak evidence, not an established gain: none would survive a correction for testing 35
+variables, and PaO$_2$'s per-variable MAE is unreliable because of its known bad values. Most of the
+largest relative differences, in both directions, are on sparsely drawn lab tests, several with fewer
+than 100 hidden values, where the estimates are noisiest.
+
+Extension~2 was built for vital signs that change smoothly from hour to hour. Figure~\ref{fig:acf}
+plots its effect against each variable's autocorrelation one hour apart. If the hypothesis held,
+the points would slope downwards. They do not (Spearman $\rho = +0.22$, $p = 0.52$, in the wrong
+direction), and the two most autocorrelated variables, GCS and heart rate, are both small harms.
+Most of Extension~2's overall harm comes from pH: two hidden pH values, in records that also hold
+impossible pH readings, account for 84\% of it. Without the bad-value patients, Extension~2 is
+neutral ($+0.0005 \pm 0.0008$, a read chosen after the results were seen).
+
+In clinical units, the combined model is most useful on densely charted vitals. On heart rate it is
+off by 4.14--4.17 beats per minute across seeds, better than linear interpolation between the
+visible values (4.41) and forward fill (5.29). On sodium and GCS, however, linear interpolation does
+better (1.94 against 2.14--2.42~mmol/L for sodium, 0.62 against 0.66--0.69 for GCS), so the model
+does not fully use the trend between these sparse measurements.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{per_variable_autocorrelation.pdf}
+  \caption{Extension~2's effect against hourly autocorrelation, for the 11 trusted variables charted
+  often enough to measure it. No downward trend (Spearman $\rho = +0.22$, $p = 0.52$).}
+  \Description{A scatter plot of eleven variables. Points do not slope downwards; GCS and heart
+  rate, the most autocorrelated, sit above zero.}
+  \label{fig:acf}
+\end{figure}
+
+\subsection{Inference cost}
+
+Figure~\ref{fig:latency} plots test MAE against inference time per patient on an NVIDIA A100 GPU,
+imputing batches of 16 test patients with 100 samples each. Base CSDI takes 2.27 seconds per patient;
+forward fill is effectively instant. The extensions add at most 0.3\%: they read only the visible
+values, which do not change while the model samples, so they run once per batch rather than at each
+of the 5,000 denoising calls (100 samples $\times$ 50 steps). In training, where every step hides new
+values, they cost more (Extension~1 $+32\%$, Extension~2 $+13\%$, both $+43\%$). Widening to 128
+channels takes 1.43 times as long, for the one clear gain in accuracy; 256 channels take 2.44 times as
+long for no further gain. Time grows in proportion to the number of diffusion steps, and more steps
+made the model less accurate (Table~\ref{tab:ablation}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.72\textwidth]{latency.pdf}
+  \caption{Test MAE against inference time per patient (batches of 16 test patients, 100 samples
+  each, NVIDIA A100). Left: the variants and the combined model at 128 and 256 channels (seeds
+  42--44). Right: the combined model at 50, 100 and 200 steps, without the 12 bad-value patients.}
+  \Description{Two line plots. On the left, the four variants sit at about 2.3 seconds, and the
+  128-channel model has the lowest MAE at about 3.2 seconds. On the right, MAE rises as the number
+  of steps, and the time, grows.}
+  \label{fig:latency}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fan_plots_report.pdf}
+  \caption{Calibrated uncertainty for three test patients (combined model, seed 42, random holdout):
+  visible values (dots), held-out values (rings), 20 of 50 samples, their mean, and the 90\% conformal
+  band ($\hat q = 2.311$, calibrated on the other 794 test patients); 25 of the 28 held-out values fall
+  inside. All five trajectory patients: \texttt{results/fan\_plots/}.}
+  \Description{A grid of nine panels: heart rate, sodium and GCS over 48 hours for three patients.
+  The light band is narrow next to dense visible values and wide in long gaps and before the first
+  heart-rate reading; three held-out values lie just outside it.}
+  \label{fig:fan}
+\end{figure*}
+
+\begin{table}[t]
+  \caption{Conformal 90\% intervals around the combined model (64 channels, seeds 42--46): means of
+  1,000 splits of the 799 scored test patients. Patients: share with at least 90\% of their held-out
+  values inside; values: share of values inside. Width: mean full width; fixed: without $\hat\sigma$;
+  target: $2\times$ the RMSE of $\hat\mu$ (without the 12 bad-value patients). Seed SEs $\le$ 0.1
+  points and 0.045.}
+  \label{tab:conformal}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lccccc}
+    \toprule
+    Holdout & Patients & Values & Width & Fixed & Target \\
+    \midrule
+    Random & 89.9\% & 95.6\% & 1.380 & 1.774 & 1.059 (0.941) \\
+    Block  & 90.0\% & 96.1\% & 2.273 & 2.584 & 6.587 (1.235) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Uncertainty and calibrated intervals}
+\label{sec:uncertainty}
+
+Diffusion gives a range for each value, not only an estimate. The band of the samples widens in
+long gaps and before a variable's first measurement, and narrows next to dense visible values
+(Figure~\ref{fig:fan}). Uncalibrated, it is slightly too narrow: over the 137 test patients with
+enough heart-rate, sodium and GCS data, the combined model's 5--95\% band (seed 42) covers 86.5\% of
+the hidden values (899 of 1,039; 85.8\% for heart rate, 83.7\% for sodium, 89.4\% for GCS) instead
+of 90\%. A patient's values are not independent, so we put no precise margin on this shortfall.
+
+The conformal step (Section~\ref{sec:conformal}) corrects it (Table~\ref{tab:conformal}). Calibrated
+on 400 of the 799 scored test patients and tested on the other 399, over 1,000 random splits at each
+of the five seeds, it covers 89.9\% of unseen patients on the random holdout and 90.0\% on the block
+holdout (at least 90\% of their held-out values inside): within simulation error of the 90.02\% the
+method gives on average. The intervals adapt to the
+model's uncertainty: at the same coverage they are 22\% narrower than intervals of one fixed width on
+the random holdout, and 12\% on the block holdout. They miss the width target we set in advance,
+twice the RMSE of the estimate: 1.380 against 1.059 on the random holdout. On the block holdout they
+meet it (2.273 against 6.587) only because the twelve bad-value patients inflate the RMSE fivefold,
+so we do not claim it. Coverage is also uneven: 85.4\% in the most-missing quarter of patients on the
+random holdout (about 2 SE below 90\%), against 88.0--91.1\% for every quarter on the block holdout.
+
+Figure~\ref{fig:fan} shows the band for three test patients, calibrated on the other 794
+($\hat q = 2.311$): 25 of their 28 held-out values fall inside, and each patient meets the guarantee.
+The misses are departures the visible values do not foreshadow: patient 137542's heart rate of 78 at
+hour 14, between visible readings of 64 and 65, and patient 140743's GCS of 10 at hour 12 (between
+visible values of 7 and 8) and at hour 32 (a rise the visible values show only at hour 44).
+
+
+% =====================================================================================================
+\section{Limitations and Future Scope}
+% =====================================================================================================
+
+\textbf{Missingness that depends on the values.} Every scored value is a recorded value hidden by a
+coin flip (random holdout) or a randomly placed window (block holdout), so both holdouts are missing
+completely at random by construction~\cite{rubin1976}. Real ICU gaps are not
+(Section~\ref{sec:gaps}): a lab may not be ordered because it would have been normal. Our results say
+nothing about informative missingness (missing at random or not at random). Real gaps have no true
+values to score, so testing it needs a simulated mechanism, whose results would hold only for that
+mechanism.
+
+\textbf{Synthetic blocks, gridded time.} The block holdout uses one window shape (three hours, all 35
+variables) on a fixed grid of 16 slots, the shape and grid the block-aware regime trains on, which
+Extension~1's learned hour embedding could pick up; a gain there would have needed the off-grid check
+(Section~\ref{sec:effects}). Extension~2 computes recency on the hourly grid, not from the archive's
+native timestamps.
+
+\textbf{Scale.} One dataset, one test split of 800 patients, five seeds (three for the ablation). Our
+SEs cover training randomness only, not which patients were tested. At three seeds a contrast with
+no true effect clears $\pm 1$ SE 42\% of the time, and no contrast is corrected for multiple
+comparisons.
+
+\textbf{Known bad values.} To match the original, we kept the raw data's known entry errors, such as
+ten bad pH values (733--735 among them), 73 temperatures such as $-17.8$ and a potassium of 22.9.
+They widen pH's and temperature's scaling, so both count for less in the pooled MAE, and make their
+per-variable MAE unreliable. CSDI also carries a visible bad pH forward in time by a seed-dependent
+amount, which is why several results change without the twelve affected test patients.
+
+\textbf{The diffusion-steps study.} Varying $T$ kept CSDI's noise range, so a longer chain spends a
+larger share of its steps where the data's signal is under 5\% (16\% at $T = 50$, 46\% at
+$T = 200$), and the study mixes finer steps with a shift of training toward pure noise.
+
+\textbf{Conformal intervals.} The guarantee holds on average over patients drawn like ours: not for
+every patient or subgroup (85.4\% in the most-missing quarter), and not for patients from another
+hospital or period. The intervals are also wider than our target.
+
+\textbf{Future scope.} (1) A per-variable time-since-last-observation bias inside attention, which we
+avoided to keep the attention as published; (2) native, irregular timestamps in place of the hourly
+grid; (3) evaluation on simulated MAR or MNAR holdouts with realistic block shapes; (4) conformal
+calibration within missingness groups (Mondrian conformal prediction~\cite{vovk2005}), to even out
+coverage across patients; (5) a noise schedule rescaled with $T$, so that a steps study measures the
+discretization alone.
+
+% =====================================================================================================
+\begin{thebibliography}{99}
+
+\bibitem{alcaraz2022}
+J.~M. Lopez Alcaraz and N.~Strodthoff.
+\newblock Diffusion-based time series imputation and forecasting with structured state space models.
+\newblock \emph{Transactions on Machine Learning Research}, 2022.
+
+\bibitem{angelopoulos2021}
+A.~N. Angelopoulos and S.~Bates.
+\newblock A gentle introduction to conformal prediction and distribution-free uncertainty
+  quantification.
+\newblock arXiv:2107.07511, 2021.
+
+\bibitem{bachlechner2021}
+T.~Bachlechner, B.~P. Majumder, H.~Mao, G.~Cottrell, and J.~McAuley.
+\newblock ReZero is all you need: Fast convergence at large depth.
+\newblock In \emph{Proceedings of the 37th Conference on Uncertainty in Artificial Intelligence},
+  volume 161 of \emph{PMLR}, pages 1352--1361, 2021.
+
+\bibitem{bouthillier2021}
+X.~Bouthillier, P.~Delaunay, M.~Bronzi, A.~Trofimov, B.~Nichyporuk, J.~Szeto,
+  N.~Mohammadi~Sepahvand, E.~Raff, K.~Madan, V.~Voleti, S.~Ebrahimi~Kahou, V.~Michalski, T.~Arbel,
+  C.~Pal, G.~Varoquaux, and P.~Vincent.
+\newblock Accounting for variance in machine learning benchmarks.
+\newblock In \emph{Proceedings of Machine Learning and Systems}, volume~3, 2021.
+
+\bibitem{cao2018}
+W.~Cao, D.~Wang, J.~Li, H.~Zhou, L.~Li, and Y.~Li.
+\newblock BRITS: Bidirectional recurrent imputation for time series.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem{che2018}
+Z.~Che, S.~Purushotham, K.~Cho, D.~Sontag, and Y.~Liu.
+\newblock Recurrent neural networks for multivariate time series with missing values.
+\newblock \emph{Scientific Reports}, 8(1):6085, 2018.
+
+\bibitem{dai2024}
+Z.~Dai, E.~Getzen, and Q.~Long.
+\newblock SADI: Similarity-aware diffusion model-based imputation for incomplete temporal EHR data.
+\newblock In \emph{Proceedings of the 27th International Conference on Artificial Intelligence and
+  Statistics (AISTATS)}, volume 238 of \emph{PMLR}, pages 4195--4203, 2024.
+
+\bibitem{du2023}
+W.~Du, D.~C\^{o}t\'{e}, and Y.~Liu.
+\newblock SAITS: Self-attention-based imputation for time series.
+\newblock \emph{Expert Systems with Applications}, 219:119619, 2023.
+
+\bibitem{fortuin2020}
+V.~Fortuin, D.~Baranchuk, G.~R\"{a}tsch, and S.~Mandt.
+\newblock GP-VAE: Deep probabilistic time series imputation.
+\newblock In \emph{Proceedings of the International Conference on Artificial Intelligence and
+  Statistics (AISTATS)}, 2020.
+
+\bibitem{henderson2018}
+P.~Henderson, R.~Islam, P.~Bachman, J.~Pineau, D.~Precup, and D.~Meger.
+\newblock Deep reinforcement learning that matters.
+\newblock In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 2018.
+
+\bibitem{ho2020}
+J.~Ho, A.~Jain, and P.~Abbeel.
+\newblock Denoising diffusion probabilistic models.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~33, pages 6840--6851,
+  2020.
+
+\bibitem{kazemi2019}
+S.~M. Kazemi, R.~Goel, S.~Eghbali, J.~Ramanan, J.~Sahota, S.~Thakur, S.~Wu, C.~Smyth, P.~Poupart,
+  and M.~Brubaker.
+\newblock Time2Vec: Learning a vector representation of time.
+\newblock arXiv:1907.05321, 2019.
+
+\bibitem{lipton2016}
+Z.~C. Lipton, D.~C. Kale, and R.~Wetzel.
+\newblock Directly modeling missing data in sequences with RNNs: Improved classification of
+  clinical time series.
+\newblock In \emph{Proceedings of the Machine Learning for Healthcare Conference}, 2016.
+
+\bibitem{liu2023}
+M.~Liu, H.~Huang, H.~Feng, L.~Sun, B.~Du, and Y.~Fu.
+\newblock PriSTI: A conditional diffusion framework for spatiotemporal imputation.
+\newblock In \emph{Proceedings of the IEEE International Conference on Data Engineering (ICDE)},
+  pages 1927--1939, 2023.
+
+\bibitem{luo2018}
+Y.~Luo, X.~Cai, Y.~Zhang, J.~Xu, and X.~Yuan.
+\newblock Multivariate time series imputation with generative adversarial networks.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem{mulyadi2022}
+A.~W. Mulyadi, E.~Jun, and H.-I. Suk.
+\newblock Uncertainty-aware variational-recurrent imputation network for clinical time series.
+\newblock \emph{IEEE Transactions on Cybernetics}, 52(9):9684--9694, 2022.
+
+\bibitem{pollard2026}
+T.~Pollard, B.~E. Moody, L.~Lehman, B.~Gow, C.~Fernandes, C.~Xie, A.~Johnson, R.~G. Mark, and
+  T.~Heldt.
+\newblock PhysioNet as a global platform for biomedical research.
+\newblock \emph{Nature Health}, 1(8):792--795, 2026.
+
+\bibitem{qian2025}
+L.~Qian, Y.~Yang, W.~Du, J.~Wang, R.~Dobson, and Z.~Ibrahim.
+\newblock Beyond random missingness: Clinically rethinking for healthcare time series imputation.
+\newblock arXiv:2405.17508, 2025.
+
+\bibitem{rubin1976}
+D.~B. Rubin.
+\newblock Inference and missing data.
+\newblock \emph{Biometrika}, 63(3):581--592, 1976.
+
+\bibitem{shukla2021}
+S.~N. Shukla and B.~M. Marlin.
+\newblock Multi-time attention networks for irregularly sampled time series.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{silva2012}
+I.~Silva, G.~Moody, D.~J. Scott, L.~A. Celi, and R.~G. Mark.
+\newblock Predicting in-hospital mortality of ICU patients: The PhysioNet/Computing in Cardiology
+  Challenge 2012.
+\newblock \emph{Computing in Cardiology}, 39:245--248, 2012.
+
+\bibitem{silvaData2012}
+I.~Silva, G.~Moody, R.~Mark, and L.~A. Celi.
+\newblock Predicting mortality of ICU patients: The PhysioNet/Computing in Cardiology Challenge 2012
+  (version 1.0.0).
+\newblock PhysioNet, 2012. Open Data Commons Attribution License v1.0.
+\newblock \url{https://physionet.org/content/challenge-2012/1.0.0/}.
+
+\bibitem{simkus2025}
+V.~Simkus and M.~U. Gutmann.
+\newblock CFMI: Flow matching for missing data imputation.
+\newblock arXiv:2506.09258, 2025.
+
+\bibitem{song2019}
+Y.~Song and S.~Ermon.
+\newblock Generative modeling by estimating gradients of the data distribution.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~32, 2019.
+
+\bibitem{tashiro2021}
+Y.~Tashiro, J.~Song, Y.~Song, and S.~Ermon.
+\newblock CSDI: Conditional score-based diffusion models for probabilistic time series imputation.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~34, pages
+  24804--24816, 2021.
+
+\bibitem{tashiroCode}
+Y.~Tashiro.
+\newblock CSDI [computer software].
+\newblock \url{https://github.com/ermongroup/CSDI}, 2021.
+
+\bibitem{vovk2005}
+V.~Vovk, A.~Gammerman, and G.~Shafer.
+\newblock \emph{Algorithmic Learning in a Random World}.
+\newblock Springer, 2005.
+
+\bibitem{zaffran2023}
+M.~Zaffran, A.~Dieuleveut, J.~Josse, and Y.~Romano.
+\newblock Conformal prediction with missing values.
+\newblock In \emph{Proceedings of the 40th International Conference on Machine Learning}, volume
+  202 of \emph{PMLR}, pages 40578--40604, 2023.
+
+\end{thebibliography}
+
+\end{document}

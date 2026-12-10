@@ -25,12 +25,13 @@ PROJECT_PLAN §4.3, with the choices settled in M9-3 (Dec 8):
   out), whose width at the same guarantee shows what the spread buys (added Dec 8, before the
   results, after a 32-patient preview).
   A patient's missingness is the share of its 48 x 35 cells never recorded; the quartile cuts are
-  fixed once on the scored test patients' masks. Each run's first split's qhat is kept for M10-1's
-  fan plots.
+  fixed once on the scored test patients' masks. Each run's first split's qhat is kept as
+  ``reference_split``, one concrete cutoff; M10-1's fan plots calibrate their own, with the plotted
+  patients left out (``diffusion.fan_plot``).
 
 Writes ``results/conformal.json`` (one entry per run and holdout) and ``results/conformal.md``
 (per seed, then mean +/- SE over seeds, for each d_model and holdout). A posterior file is used only
-if it was drawn from the run's ``model.pt`` and the frozen holdout.
+if it was drawn from the run's ``model.pt``, on the frozen holdout, by the frozen sampler at K = 50.
 """
 
 import argparse
@@ -43,6 +44,7 @@ import yaml
 
 from data.physionet import load_dataset
 from diffusion.headline import bad_value_patients
+from diffusion.posterior import N_DRAWS
 from diffusion.run import CONFIG_PATH, DATASET_PATH
 from diffusion.score import HOLDOUTS, holdout_masker, scores_name
 from eval import masked_rmse
@@ -89,13 +91,19 @@ def summarize(values):
             "p95": float(np.nanpercentile(values, 95, method="inverted_cdf"))}
 
 def load_posterior(run_dir, protocol, grid, holdout, fraction):
-    """The run's posterior arrays and record, checked against its ``model.pt`` and the frozen holdout."""
+    """The run's posterior arrays and record, checked against its ``model.pt``, the frozen holdout and the
+    frozen sampler at §4.3's K = 50 draws, so a quick pass with fewer draws is never read as the real one."""
     run_dir = Path(run_dir)
     name = scores_name("test", holdout, fraction)
     record = json.loads((run_dir / f"posterior_{name}.json").read_text())
     _, settings = holdout_masker(protocol, grid, holdout, fraction)
     if record["holdout_settings"] != settings:
         raise ValueError(f"{run_dir.name}'s {name} posterior was not drawn on the frozen {holdout} holdout")
+    sampler = {"eval_sampling_seed": protocol["eval_sampling_seed"], "n_draws": N_DRAWS,
+               "eval_batch_size": protocol["eval_batch_size"]}
+    if record["sampler"] != sampler:
+        raise ValueError(f"{run_dir.name}'s {name} posterior was not drawn by the frozen sampler at K = {N_DRAWS} "
+                         f"draws: {record['sampler']}")
     if record["model_sha256"] != hashlib.sha256((run_dir / "model.pt").read_bytes()).hexdigest():
         raise ValueError(f"{run_dir.name}'s model.pt is not the weights its {name} posterior was drawn from")
     arrays = np.load(run_dir / f"posterior_{name}.npz")
