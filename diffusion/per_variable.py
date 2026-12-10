@@ -110,13 +110,14 @@ def ranks(x):
     return r
 
 def spearman(x, y, permutations=PERMUTATIONS, seed=PERMUTATION_SEED):
-    """Spearman's ρ of ``x`` and ``y`` and its two-sided permutation p-value."""
+    """Spearman's ρ of ``x`` and ``y`` and its two-sided permutation p-value, with the permutations' count
+    and seed, so the record says how its p-value was drawn."""
     rx, ry = ranks(x), ranks(y)
     rho = float(np.corrcoef(rx, ry)[0, 1])
     generator = np.random.default_rng(seed)
     shuffled = np.array([np.corrcoef(rx, generator.permutation(ry))[0, 1] for _ in range(permutations)])
     return {"rho": rho, "p": float((np.sum(np.abs(shuffled) >= abs(rho) - 1e-12) + 1) / (permutations + 1)),
-            "n": len(rx), "permutations": permutations}
+            "n": len(rx), "permutations": permutations, "seed": seed}
 
 def separated_split(deltas):
     """``(gains, harms)``: how many columns of ``deltas`` (seeds × variables) clear ±1 SE, by sign."""
@@ -177,6 +178,7 @@ def without_bad_value_patients(store, sweep_dir, dataset, protocol):
 def variable_row(store, variable, std, clean=None):
     """One variable's MAEs and its three contrasts."""
     def mae(variant):
+        """One variant's MAE on this variable: standardized and raw means over seeds, and the SE."""
         found = contrast_values(store, REGIME, HOLDOUT, {variant: 1}, variable)
         values = list(found.values())
         return {"standardized": float(np.mean(values)), "raw": float(np.mean(values) * std),
@@ -214,10 +216,14 @@ def per_variable(store, dataset, protocol, clean=None):
         variables[variable] = {**row, "held_out": targets[variable], "autocorrelation": ac[variable], "flags": flags}
 
     def ranked(key):
+        """The top and bottom variables by relative Δ for contrast ``key``."""
         order = sorted(features, key=lambda v: variables[v]["contrasts"][key]["relative"])
         return {"improvers": order[:TOP], "worst": order[::-1][:TOP]}
 
     def tally(key):
+        """Contrast ``key``'s count of SE-separated gains and harms, against chance, with the seed-flip
+        test.
+        """
         rows = [variables[v]["contrasts"][key] for v in features]
         gains = sum(r["se_separated"] and r["delta"] < 0 for r in rows)
         harms = sum(r["se_separated"] and r["delta"] > 0 for r in rows)
@@ -266,6 +272,7 @@ def per_variable(store, dataset, protocol, clean=None):
     }
 
 def percent(x):
+    """A relative change as a signed percentage, with a true minus sign."""
     return f"{100 * x:+.1f}%".replace("-", "−")
 
 def markdown(record):
@@ -274,9 +281,11 @@ def markdown(record):
     post_hoc = record["post_hoc"] is not None
 
     def mark(name):
+        """A variable's name with † if untrusted and ‡ if it has few targets."""
         return name + ("†" if "untrusted" in v[name]["flags"] else "") + ("‡" if "few targets" in v[name]["flags"] else "")
 
     def delta(name, key):
+        """A contrast's Δ ± SE and relative Δ as text, bold if SE-separated."""
         c = v[name]["contrasts"][key]
         text = f"{signed(c['delta'])} ± {c['se']:.4f} ({percent(c['relative'])})"
         return f"**{text}**" if c["se_separated"] else text
@@ -354,6 +363,7 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
+    """The command line: the per-variable analysis (M9-2)."""
     parser = argparse.ArgumentParser(description="The per-variable analysis (M9-2).")
     parser.add_argument("--store", type=Path, default=RESULTS / "sweep.json")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

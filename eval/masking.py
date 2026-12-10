@@ -1,3 +1,8 @@
+"""The frozen evaluation holdouts and the training masker (M1-3, PROJECT_PLAN §3.1): ``EvalMasker``
+(random), ``BlockEvalMasker`` (block, M2-4), ``OffGridBlockEvalMasker`` (block off the slot grid, M6-3),
+and ``TrainMasker``, a fresh conditioning/target split every step. ``block_targets`` is the slot walk
+``BlockEvalMasker`` and ``TrainMasker``'s ``mix`` share."""
+
 from pathlib import Path
 
 import numpy as np
@@ -18,12 +23,18 @@ class EvalMasker:
     """
 
     def __init__(self, seed, fraction, grid=(48, 35)):
+        """Keep the holdout's settings: its frozen ``seed``, the ``fraction`` of each patient's
+        recorded values to hide, and the ``grid`` (hours, features).
+        """
         self.seed = seed
         self.fraction = fraction
         self.grid = tuple(grid)
 
     @classmethod
     def from_config(cls, path=CONFIG_PATH):
+        """The project's frozen random holdout, from ``configs/config.yaml`` (``eval_masker_seed``,
+        10%).
+        """
         config = yaml.safe_load(Path(path).read_text())
         protocol, data = config["protocol"], config["data"]
         grid = (data["n_timesteps"], data["n_features"])
@@ -117,6 +128,9 @@ class BlockEvalMasker:
     offset = 0                                  # on the grid (OffGridBlockEvalMasker shifts it)
 
     def __init__(self, seed, fraction, window, grid=(48, 35)):
+        """Keep the holdout's settings: its frozen ``seed``, the ``fraction`` to hide (as
+        ``EvalMasker``'s count), the ``window`` in hours and the ``grid``.
+        """
         self.seed = seed
         self.fraction = fraction
         self.window = window
@@ -124,6 +138,9 @@ class BlockEvalMasker:
 
     @classmethod
     def from_config(cls, path=CONFIG_PATH):
+        """The project's frozen block holdout, from ``configs/config.yaml``
+        (``block_eval_masker_seed``, 3-hour windows).
+        """
         config = yaml.safe_load(Path(path).read_text())
         protocol, data = config["protocol"], config["data"]
         grid = (data["n_timesteps"], data["n_features"])
@@ -165,6 +182,9 @@ class OffGridBlockEvalMasker(BlockEvalMasker):
     """
 
     def __init__(self, seed, fraction, window, offset, grid=(48, 35)):
+        """``BlockEvalMasker``'s settings plus the ``offset`` in hours (strictly between 0 and the
+        window).
+        """
         if not 0 < offset < window:
             raise ValueError(f"an off-grid offset must be more than 0 and less than the window, {window}, "
                              f"not {offset}: at 0 the windows are the grid's")
@@ -178,6 +198,9 @@ class OffGridBlockEvalMasker(BlockEvalMasker):
 
     @classmethod
     def from_config(cls, path=CONFIG_PATH):
+        """The frozen off-grid block holdout, from ``configs/config.yaml`` (its own seed, offset 1
+        hour).
+        """
         config = yaml.safe_load(Path(path).read_text())
         protocol, data = config["protocol"], config["data"]
         grid = (data["n_timesteps"], data["n_features"])
@@ -207,6 +230,11 @@ class TrainMasker:
     STRATEGIES = ("random", "mix")
 
     def __init__(self, seed, strategy="random", window=None):
+        """A training masker drawing from its own generator, seeded with ``seed``.
+
+        ``strategy`` is ``random`` (upstream's) or ``mix`` (random or block targets by a fair coin,
+        M6-2), which needs the block ``window`` in hours.
+        """
         if strategy not in self.STRATEGIES:
             raise ValueError(f"strategy must be one of {self.STRATEGIES}, not {strategy!r}")
         if strategy == "mix" and window is None:

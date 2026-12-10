@@ -1,3 +1,6 @@
+"""``build_model`` (M2-1): the one place a model is built from config, in upstream CSDI's layout, with
+Ext 1's and Ext 2's encoders built into it when their toggles are on."""
+
 import yaml
 import torch
 from pathlib import Path
@@ -8,12 +11,24 @@ from models.time_encoding import ContinuousTimeEncoding
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "configs" / "config.yaml"
 
 def config_to_dict(config):
+    """Our config in upstream CSDI's nested layout (``diffusion``, ``model``), with the target strategy
+    ``external``: training masks always come from ``eval.TrainMasker``, never upstream's
+    ``get_randmask``.
+    """
     diffusion = {**config["diffusion"], "nheads": config["model"]["n_heads"]}
     model = {key: config["model"][key] for key in ("timeemb", "featureemb", "is_unconditional")}
     model["target_strategy"] = "external"   # eval.TrainMasker's masks, never upstream's get_randmask (M2-1)
     return {"diffusion": diffusion, "model": model}
 
 def build_model(conf, device):
+    """The CSDI model ``conf`` describes, on ``device``, with the extensions it turns on.
+
+    Builds upstream's ``CSDI_Physio``, then Ext 1's ``MissingnessEncoder`` and Ext 2's
+    ``ContinuousTimeEncoding`` if ``model.use_mask_embedding`` / ``model.use_time_encoding`` are
+    set, each from the init-RNG state right after the shared parts, so every variant of a seed
+    shares the base's starting weights and each encoder starts the same wherever it appears
+    (PROJECT_PLAN §3.3). ``model.mask_embedding_blind`` builds Ext 1-blind (M6-3).
+    """
 
     # Ext 1-blind (M6-3). A config saved before M6-3 has no such key, and is not blind.
     blind = conf["model"].get("mask_embedding_blind", False)

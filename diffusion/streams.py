@@ -1,3 +1,8 @@
+"""A run's random streams (M2-1, PROJECT_PLAN §3.3): initial weights, data order, training masks,
+diffusion timesteps and noise, and the global RNG (dropout). The initial weights are seeded from
+``(run seed, stream)`` and the rest re-seeded at every epoch from ``(run seed, stream, epoch)``, so every
+variant at a seed draws the same numbers and a resumed run goes on exactly."""
+
 import numpy as np
 import torch
 
@@ -39,6 +44,10 @@ class RunStreams:
     """
 
     def __init__(self, run_seed, strategy="random", window=None):
+        """A run's three paired streams, each seeded from ``run_seed`` by name (``derive_seed``): the
+        data order, ``TrainMasker``'s split (``strategy``, ``window``) and the diffusion timesteps
+        and noise.
+        """
         self.run_seed = run_seed
         self.data_order = torch.Generator().manual_seed(derive_seed(run_seed, "data_order"))
         self.train_masker = TrainMasker(derive_seed(run_seed, "train_mask"), strategy, window)

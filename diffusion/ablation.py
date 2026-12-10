@@ -25,6 +25,11 @@ code (each folder's ``sweep.json`` records the tag and commit). Each run is tagg
 study and value (``d_model_128``) besides ``--tag``, since every value's run of a cell has the cell's
 name. The same command, run again in a new session, finishes what the last one started.
 
+To reproduce a cell elsewhere (M10-1 review), ``--seeds`` narrows a study to some of its seeds and
+``--unpaired`` lets it train and score on any GPU or the CPU, from uncommitted code too, as
+``diffusion.sweep``'s flag does. Such runs check the code, not the ablation: they are not paired with
+the sweep's runs.
+
 A value's run is paired with the sweep's run of its cell at that seed, not with the study's other
 runs, and its study unpairs what it changes: T changes no starting weight and no random number drawn,
 dropout's included (its timesteps come from the same draws, spread over 0 to T - 1, with the same
@@ -106,6 +111,9 @@ def ablate(config, dataset, out, study, tag, device, seeds=SEEDS, paired=True, w
     return run_dirs
 
 def main(argv=None):
+    """The command line: train and score one of M8-1's ablation studies, going on where a session
+    stopped.
+    """
     parser = argparse.ArgumentParser(description="Train and score one of M8-1's ablation studies, going on where a "
                                                  "session stopped.")
     parser.add_argument("--study", required=True, choices=list(STUDIES))
@@ -117,15 +125,23 @@ def main(argv=None):
     parser.add_argument("--device", default="auto", help="cuda, mps, cpu, or auto (the first available)")
     parser.add_argument("--wandb", choices=("online", "disabled"),
                         help="wandb mode (default: WANDB_MODE if set, else online)")
+    parser.add_argument("--seeds", type=int, nargs="+", choices=SEEDS,
+                        help="only these of the study's seeds (default all three), e.g. 42 to retrain one cell")
+    parser.add_argument("--unpaired", action="store_true",
+                        help="train and score on any GPU, from code with uncommitted changes too: a reproduction "
+                             "check, not the ablation (as diffusion.sweep's --unpaired)")
     args = parser.parse_args(argv)
 
     config = yaml.safe_load(args.config.read_text())
     out, device, plan = args.out or OUTPUTS / args.tag, pick_device(args.device), STUDIES[args.study]
+    seeds = tuple(args.seeds) if args.seeds else SEEDS
     runs = "; ".join(f"{', '.join(variants)} {regime}" for regime, variants in plan["runs"].items())
     print(f"{args.study}: {'.'.join(plan['setting'])} = {trained_values(config, args.study)} on {runs} "
-          f"at seeds {' '.join(map(str, SEEDS))}, on {device} -> {out}", flush=True)
-    ablate(config, load_dataset(args.dataset), out, args.study, args.tag, device, wandb_mode=args.wandb,
-           config_path=args.config, log=lambda line: print(line, flush=True))
+          f"at seeds {' '.join(map(str, seeds))}, on {device}{' (unpaired)' if args.unpaired else ''} -> {out}",
+          flush=True)
+    ablate(config, load_dataset(args.dataset), out, args.study, args.tag, device, seeds=seeds,
+           paired=not args.unpaired, wandb_mode=args.wandb, config_path=args.config,
+           log=lambda line: print(line, flush=True))
 
 if __name__ == "__main__":
     main()

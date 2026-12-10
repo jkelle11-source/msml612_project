@@ -80,12 +80,16 @@ def excludes_0_better(delta):
     return delta["ci95"][1] < 0
 
 def se_separated(delta):
+    """Whether a paired Δ clears 0 by more than its SE (PROJECT_PLAN §3.5's ±1 SE rule)."""
     return abs(delta["mean"]) > delta["se"]
 
 def versus(study, value, against, holdout, value_row, against_row):
     """``value − against`` on one holdout, paired over the seeds both were run at, over all test patients and
     without the bad-value patients: each a difference of the two values' contrasts against the sweep's."""
     def difference(key):
+        """The paired Δ of ``key`` between the two rows, seed by seed; refused if they ran at different
+        seeds.
+        """
         a, b = value_row[key]["per_seed"], against_row[key]["per_seed"]
         if set(a) != set(b):
             raise ValueError(f"{study} {value} and {against} were run at different seeds")
@@ -412,8 +416,8 @@ def markdown(record):
     if steps:
         worse = all(row["delta_without"]["mean"] > 0 for row in steps)
         lines += ["", "T's reads over all test patients are blown up by two held-out pH entries whose records show "
-                  "the model an impossible pH reading (README, Caveat: the T table). Without the bad-value patients, "
-                  "both records among them, "
+                  "the model an impossible pH reading (README, The ablation: \"Caveat: the T table\"). Without the "
+                  "bad-value patients, both records among them, "
                   + " and ".join(f"T {row['value']} is {signed(row['delta_without']['mean'])} ± "
                                  f"{row['delta_without']['se']:.4f}" for row in steps)
                   + f" against T {steps[0]['against']}" + (": worse, as over all patients." if worse else ".")]
@@ -456,6 +460,9 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
+    """The command line: the final results table: the headline table with each variant's best config
+    from the ablation and its inference time (M9-1).
+    """
     parser = argparse.ArgumentParser(description="The final results table: the headline table with each variant's "
                                                  "best config from the ablation and its inference time (M9-1).")
     parser.add_argument("--out", type=Path, default=RESULTS / "final.json")

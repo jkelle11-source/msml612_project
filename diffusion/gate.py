@@ -109,6 +109,7 @@ def bad_value_check(dataset, idx, median, cond, target, features=("PaCO2", "PaO2
     raw_truth, raw_guess = invert_scaler(values, mean, std), invert_scaler(median, mean, std)
 
     def target_row(n, t, j):
+        """One held-out value's row: record, hour, feature, raw truth and guess, and the miss."""
         return {"record_id": int(record_ids[n]), "hour": int(t), "feature": names[j],
                 "truth_raw": round(float(raw_truth[n, t, j]), 4), "guess_raw": round(float(raw_guess[n, t, j]), 4),
                 "miss": round(float(miss[n, t, j]), 4)}
@@ -211,6 +212,7 @@ def gate(run_dirs, dataset, config_path=CONFIG_PATH):
     }
 
 def main(argv=None):
+    """The command line: the reproduction gate over scored base runs (M4-1)."""
     parser = argparse.ArgumentParser(description="The reproduction gate over scored base runs (M4-1).")
     parser.add_argument("run_dirs", nargs="+", type=Path, help="the base runs' output folders")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH, help="where the frozen protocol is read from")

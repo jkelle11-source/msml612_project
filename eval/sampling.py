@@ -1,3 +1,7 @@
+"""``EvalSampler`` (M2-1, PROJECT_PLAN §3.3): one evaluation pass of the reused CSDI sampler, its noise
+re-seeded from the frozen ``protocol.eval_sampling_seed`` at the start of every pass, at a frozen batch
+size."""
+
 from pathlib import Path
 
 import numpy as np
@@ -19,12 +23,18 @@ class EvalSampler:
     """
 
     def __init__(self, seed, n_samples, batch_size):
+        """Keep the pass's settings: the frozen noise ``seed``, draws per patient and patients per
+        batch.
+        """
         self.seed = seed
         self.n_samples = n_samples
         self.batch_size = batch_size
 
     @classmethod
     def from_config(cls, path=CONFIG_PATH):
+        """The protocol's sampler, from ``configs/config.yaml``: seed 2021, 100 draws, 16 patients a
+        batch.
+        """
         protocol = yaml.safe_load(Path(path).read_text())["protocol"]
         return cls(protocol["eval_sampling_seed"], protocol["eval_n_samples"], protocol["eval_batch_size"])
 

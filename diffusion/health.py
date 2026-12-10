@@ -56,6 +56,7 @@ GATES = {"use_mask_embedding": ("mask_encoder.gate", "mask_encoder_gate"),     #
          "use_time_encoding": ("time_encoder.gate", "time_encoder_gate")}      # Ext 2, ContinuousTimeEncoding
 
 def record_path(seed):
+    """Where a seed's health record goes: ``results/health_seed<seed>.json``."""
     return RESULTS / f"health_seed{seed}.json"
 
 def wandb_path(run):
@@ -228,6 +229,7 @@ def pairs(items, flag):
     return out
 
 def main(argv=None, fetch=fetch):
+    """The command line: record single-seed health runs from wandb (M5-3)."""
     parser = argparse.ArgumentParser(description="Record single-seed health runs from wandb (M5-3).")
     parser.add_argument("runs", nargs="+", help="wandb run paths (entity/project/id) or bare ids in the tracking project")
     parser.add_argument("--weights", action="append", default=[], metavar="VARIANT=PATH",
