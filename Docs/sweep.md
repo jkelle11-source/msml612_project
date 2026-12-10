@@ -217,7 +217,8 @@ Tests:
 The finished sweep has two records. `results/sweep.json`, the results store above, holds each
 run's scores from wandb. `results/sweep_manifest.json` holds what the store does not: each run's
 config, GPUs, time, weights and gates, read from the sweep's folder. Copy that folder from Drive
-(`MyDrive/msml612/sweep`) to `outputs/sweep`, then:
+([public folder](https://drive.google.com/drive/folders/1drqrzDKaIkcKDWo9oWxELwfxQbr6oOYa?usp=drive_link);
+`MyDrive/msml612/sweep` for the team) to `outputs/sweep`, then:
 
 ```text
 uv run python -m diffusion.manifest --tag sweep     # writes results/sweep_manifest.json

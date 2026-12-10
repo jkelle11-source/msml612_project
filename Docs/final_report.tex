@@ -75,7 +75,9 @@ Even so, the records have large gaps. We use Set~A of the PhysioNet/\allowbreak{
 Cardiology Challenge 2012 dataset~\cite{silvaData2012, silva2012}, available from
 PhysioNet~\cite{pollard2026}, which holds 4,000 ICU stays. For each stay we keep the first 48 hours
 and 35 variables on an hourly grid, so every patient becomes a table with 48 rows (hours) and 35
-columns (variables). About 80\% of the cells in these tables are empty.
+columns (variables). About 80\% of the cells in these tables are empty: parsing the raw records turns
+their 1.58 million entries for these variables and hours into 1.31 million observed cells (19.5\% of
+6.72 million; of two values in one hour, the last is kept).
 
 The gaps are not random. Vital signs are recorded almost every hour, while most lab tests are
 drawn only a few times a day. Some variables are never measured during a stay. At other times,
@@ -260,8 +262,8 @@ added to the targets at a random step of $T = 50$, under a quadratic schedule, a
 to predict that noise from the noisy targets and the visible values. To impute, the model starts
 from pure noise at the hidden positions and removes it step by step, guided by the visible values;
 each pass gives one sample, and the median of 100 samples is the estimate. The denoiser has four
-residual layers with 64 channels, and each layer attends first across the 48 hours of each variable
-and then across the 35 variables at each hour, so an estimate can draw on the variable's own history
+residual layers with 64 channels, each with two Transformer encoder layers~\cite{vaswani2017}: one
+attends across the 48 hours of each variable and the other across the 35 variables at each hour, so an estimate can draw on the variable's own history
 and on the other variables at the same time. Side information tells every position its hour (a
 sinusoidal embedding of 0 to 47), its variable (a learned embedding) and whether it is visible (the
 mask, as one more input channel).
@@ -372,6 +374,11 @@ their records, such as a pH of 733. We keep them in every headline number and al
 contrast without them. For the main contrasts, that second read was chosen after the results were
 seen, so it changes no verdict.
 
+\textbf{Implementation.} Python 3.13 and PyTorch 2.14 (CUDA 13.0), with NumPy, pandas,
+matplotlib and einops; uv for a locked environment, Weights \& Biases for tracking and pytest for
+995 tests. Code, configurations and every result record:
+\url{https://github.com/jkelle11-source/msml612_project}, whose README rebuilds each table and figure.
+
 \subsection{Reproduction and comparison with baselines}
 
 Base CSDI first passed the reproduction bar on a separate set of three-seed runs, with an MAE of
@@ -429,9 +436,7 @@ the direction of harm.
 \begin{itemize}
   \item \textbf{Extension 1} changes the MAE on the random holdout by $-0.0002 \pm 0.0018$, and in
         its main test (block-aware training, block holdout) by $+0.0007 \pm 0.0009$.
-        The setting it was designed for shows no gain, so the checks we had fixed in advance for a gain
-        there (a copy shown an all-ones mask, against its 26\% extra weights, and a block holdout off the
-        training grid) were not needed: a null leaves no gain to attribute.
+        With no gain in the setting it was designed for, its planned attribution checks were not needed.
   \item \textbf{Extension 2} is worse than base by $+0.0031 \pm 0.0019$, a harm that clears zero by
         $\pm$ SE but is not established at 95\%. On heart rate, one of its two target variables, it is slightly
         worse ($+0.0008 \pm 0.0005$); on systolic arterial pressure it has no effect.
@@ -615,8 +620,7 @@ made the model less accurate (Table~\ref{tab:ablation}).
   \caption{Conformal 90\% intervals around the combined model (64 channels, seeds 42--46): means of
   1,000 splits of the 799 scored test patients. Patients: share with at least 90\% of their held-out
   values inside; values: share of values inside. Width: mean full width; fixed: without $\hat\sigma$;
-  target: $2\times$ the RMSE of $\hat\mu$ (without the 12 bad-value patients). Seed SEs $\le$ 0.1
-  points and 0.045.}
+  target: $2\times$ the RMSE of $\hat\mu$ (without the 12 bad-value patients).}
   \label{tab:conformal}
   \small
   \setlength{\tabcolsep}{3pt}
@@ -673,25 +677,18 @@ values to score, so testing it needs a simulated mechanism, whose results would 
 mechanism.
 
 \textbf{Synthetic blocks, gridded time.} The block holdout uses one window shape (three hours, all 35
-variables) on a fixed grid of 16 slots, the shape and grid the block-aware regime trains on, which
-Extension~1's learned hour embedding could pick up; a gain there would have needed the off-grid check
-(Section~\ref{sec:effects}). Extension~2 computes recency on the hourly grid, not from the archive's
-native timestamps.
+variables) on the fixed 16-slot grid that block-aware training also uses, and Extension~2 computes
+recency on the hourly grid, not from the archive's native timestamps.
 
 \textbf{Scale.} One dataset, one test split of 800 patients, five seeds (three for the ablation). Our
 SEs cover training randomness only, not which patients were tested. At three seeds a contrast with
 no true effect clears $\pm 1$ SE 42\% of the time, and no contrast is corrected for multiple
 comparisons.
 
-\textbf{Known bad values.} To match the original, we kept the raw data's known entry errors, such as
-ten bad pH values (733--735 among them), 73 temperatures such as $-17.8$ and a potassium of 22.9.
-They widen pH's and temperature's scaling, so both count for less in the pooled MAE, and make their
-per-variable MAE unreliable. CSDI also carries a visible bad pH forward in time by a seed-dependent
-amount, which is why several results change without the twelve affected test patients.
-
-\textbf{The diffusion-steps study.} Varying $T$ kept CSDI's noise range, so a longer chain spends a
-larger share of its steps where the data's signal is under 5\% (16\% at $T = 50$, 46\% at
-$T = 200$), and the study mixes finer steps with a shift of training toward pure noise.
+\textbf{Known bad values.} To match the original, we kept the raw data's entry errors (ten bad pH
+values such as 733, 73 temperatures such as $-17.8$). They shrink pH's and temperature's weight in the
+pooled MAE and make their per-variable MAE unreliable, and CSDI carries a visible bad pH forward, so
+several results change without the twelve affected test patients.
 
 \textbf{Conformal intervals.} The guarantee holds on average over patients drawn like ours: not for
 every patient or subgroup (85.4\% in the most-missing quarter), and not for patients from another
@@ -703,6 +700,12 @@ grid; (3) evaluation on simulated MAR or MNAR holdouts with realistic block shap
 calibration within missingness groups (Mondrian conformal prediction~\cite{vovk2005}), to even out
 coverage across patients; (5) a noise schedule rescaled with $T$, so that a steps study measures the
 discretization alone.
+
+\section*{Contributions}
+J.~Keller: data pipeline, training loop, Extension~2, paired sweep, latency study, conformal
+intervals. S.~Ghosal: masks and metrics, baselines and BRITS, tracking, ablation, results tables, demo.
+J.~Olumese: reused CSDI and its hooks, Extension~1 and the combined model, trajectory and
+per-variable analyses. All three wrote the report.
 
 % =====================================================================================================
 \begin{thebibliography}{99}
@@ -851,6 +854,12 @@ Y.~Tashiro, J.~Song, Y.~Song, and S.~Ermon.
 Y.~Tashiro.
 \newblock CSDI [computer software].
 \newblock \url{https://github.com/ermongroup/CSDI}, 2021.
+
+\bibitem{vaswani2017}
+A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser, and
+  I.~Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~30, 2017.
 
 \bibitem{vovk2005}
 V.~Vovk, A.~Gammerman, and G.~Shafer.
