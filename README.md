@@ -24,7 +24,7 @@ ways to reproduce one, from seconds on a laptop to hours on the paired GPU. Each
 **1. Rebuild a table from the committed records** (seconds, any machine). Each command rewrites its
 files from records already in `results/`. On Dec 8 every one gave back its committed numbers, and all but
 the gate's record its committed file byte for byte (²). The conformal record and the fan plots, rebuilt
-on Dec 9, came back byte for byte too, and the figure commands redraw the committed figures.
+on Dec 9, came back byte for byte too (the block holdout's fan plots, added Dec 10, as well), and the figure commands redraw the committed figures.
 
 | Command | Writes | What it reports |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ on Dec 9, came back byte for byte too, and the figure commands redraw the commit
 | `uv run python -m diffusion.manifest --tag sweep` ¹ | `results/sweep_manifest.json` | Every sweep run's weights hash, GPU and commit |
 | `uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}` ¹ ³ | `results/conformal.json`, `.md` | M9-3's conformal intervals: patient coverage 89.9–90.1%; width 1.380 (random) and 2.273 (block) at d_model 64; coverage by missingness quartile |
 | `uv run --group plots python -m diffusion.fan_plot` ¹ ³ | `results/fan_plots/` | M10-1's fan plots: 20 draws and the 90% conformal band, qhat 2.311 from the other 794 test patients; inside it, HR 21 of 22, Na 5 of 5 and GCS 14 of 16 held-out values |
+| `uv run --group plots python -m diffusion.fan_plot --holdout block` ¹ ³ | `results/fan_plots/fan_plots_block.*` (`.png`, `.pdf`, `.json`) | The block holdout's fan plots (M10-3): the same five patients and its own band, qhat 2.562 from the other 794 test patients, the cutoff the live demo's conformal band uses; inside it, HR 22 of 22, Na 1 of 1 and GCS 11 of 11 held-out values |
 | `uv run --group plots python -m diffusion.fan_plot --report` ¹ ³ | `results/fan_plots/fan_plots_report.*` (`.png`, `.pdf`, `.json`) | The final report's Figure 5: three of the five patients (137542, 139841, 140743) at print size, the same band; 25 of their 28 held-out values inside |
 | `uv run --group plots python -m diffusion.headline_plot` | `results/headline_forest.png`, `.pdf` | The final report's Figure 2: the six contrasts of its Table 2, each paired Δ with ± SE and 95% CI, from `results/headline.json` |
 
@@ -169,6 +170,7 @@ results/       # recorded results (baselines.json).                         [M2-
                #   Inference latency, its table and figure (latency*).      [M8-2]
                #   Conformal intervals (conformal.json, conformal.md).      [M9-3]
                #   Fan plots and their record (fan_plots/).                 [M10-1]
+               #   The block holdout's fan plots (fan_plots_block.*).       [M10-3]
                #   The report's figures: forest plot (headline_forest.*),
                #   architecture diagram (architecture.pdf).                 [M10-2]
 configs/       # frozen protocol config (config.yaml).
@@ -176,6 +178,7 @@ tests/         # the pytest suite (uv run pytest); tests that need the raw
                #   Set A files skip themselves without them.
 notebooks/     # the Colab and RunPod notebooks that ran M3's checks, the
                #   GPU timing test, the dry run, the sweep and the ablation.
+               #   The live demo, and its copy with the conformal band.     [M10-3]
 Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
@@ -448,9 +451,19 @@ Full section: [Docs/results.md, The final results table (M9-1)](Docs/results.md#
 
 ## Uncertainty fan plots (M10-1)
 
-The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered.
+The five trajectory patients by HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside the band, and all five patients are covered. The block holdout's version (`--holdout block`, `fan_plots_block.*`) has a qhat of 2.562, from the same 794, with all 34 plotted held-out values inside; the live demo's conformal band uses that qhat.
 
 Full section: [Docs/results.md, Uncertainty fan plots (M10-1)](Docs/results.md#uncertainty-fan-plots-m10-1).
+
+---
+
+## The live demo (M10-3)
+
+The presentation's live demo ([`notebooks/M10-3_Live_Demo.ipynb`](notebooks/M10-3_Live_Demo.ipynb)): the sweep's Ext 1+2 (seed 42, random regime) fills a 3-hour block hidden across every variable of test patient 137542, with 50 draws, against forward fill and the true values. It checks `model.pt` against its SHA-256 in `results/sweep_manifest.json` before loading it. On Colab, set `DRIVE_DATASET` and `DRIVE_RUN` in the first cell and Run All; elsewhere, copy `ext1+2_random_seed42` into `outputs/sweep/` and open it with `uv run --group plots --with jupyter jupyter lab notebooks/M10-3_Live_Demo.ipynb`.
+
+The committed outputs are a Colab T4 run of hours 12–14 (6.6 s of sampling): the hidden sodium of 133 mmol/L gets a median of 135.7 from the model and 142 from forward fill. A [recording of that run](https://drive.google.com/file/d/1eYSTChmd0GoQk4oWgZFUwNZz_CktZWfJ/view) is the backup for when the demo cannot run live.
+
+[`notebooks/M10-3_Live_Demo_2.ipynb`](notebooks/M10-3_Live_Demo_2.ipynb) is the M10-3 review's copy, run on an M4 Pro's MPS with the same numbers (11.5 s of sampling); the original stays as recorded. It refuses a start hour outside 0–45, says that the band at hours never recorded is the model's guess with nothing to check it against, and adds a seventh cell: M9-3's 90% conformal band, mu ± qhat (sigma + eps), around the same 50 draws. The demo hides a block of the block holdout's shape, so the band takes that holdout's qhat, 2.562, calibrated on 794 test patients without 137542 (`results/fan_plots/fan_plots_block.json`). At hours 12–14 the band holds 26 of the 27 hidden values, one more than the draws' 5–95% band, the HR of 78 at hour 14; sodium's 133 is inside (129.4 to 142.5), and so is forward fill's 142. The GPUs tried (the T4 and two M4 Macs) give the same numbers; on a CPU, either notebook gives each draw other noise (sodium's median 135.3, about 26 s of sampling).
 
 ---
 
