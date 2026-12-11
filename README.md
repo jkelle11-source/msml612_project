@@ -190,7 +190,7 @@ tests/         # the pytest suite (uv run pytest); tests that need the raw
 notebooks/     # the live demo; runs/ holds the Colab and RunPod notebooks that
                #   ran M3's checks, the GPU timing test, the dry run, the sweep
                #   and the ablation (index: notebooks/README.md).           [M10-3]
-Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
+Docs/          # project plan + shared notes.
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
                #   The final report (final_report.tex, ACM sigconf).        [M10-2]
