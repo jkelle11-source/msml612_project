@@ -64,7 +64,9 @@ network (128 channels instead of 64): its MAE of 0.2134 is below the published 0
 the inference time of the default width and about the same training time. We credit this gain to
 the larger network; whether the first two extensions add more at this width is a direct next test.
 We also set out how to carry the model and its evaluation to missingness that depends on the
-patient's condition, using real gaps and Set~A's mortality labels.
+patient's condition, using real gaps and Set~A's mortality labels. Our code, trained weights and
+step-by-step reproduction instructions are public at
+\url{https://github.com/jkelle11-source/msml612_project}.
 \end{abstract}
 
 \maketitle
@@ -359,6 +361,7 @@ what a user of imputed values needs (Section~\ref{sec:why}).
 
 % =====================================================================================================
 \section{Evaluation Results}
+\label{sec:eval}
 % =====================================================================================================
 
 \subsection{Experimental setup}
@@ -394,8 +397,13 @@ seen, so it changes no verdict.
 
 \textbf{Implementation.} Python 3.13 and PyTorch 2.14 (CUDA 13.0), with NumPy, pandas,
 matplotlib and einops; uv for a locked environment, Weights \& Biases for tracking and pytest for
-995 tests. Code, configurations and every result record:
-\url{https://github.com/jkelle11-source/msml612_project}, whose README rebuilds each table and figure.
+995 tests.
+
+\textbf{Reproducing our results.} Everything needed to reproduce our results is public at
+\url{https://github.com/jkelle11-source/msml612_project}: the code, the frozen configuration, every
+result record, and the trained weights, linked from the README. Its ``Reproducing the results''
+section gives the commands. Every table and figure in Section~\ref{sec:eval} rebuilds in seconds on any
+machine, and each model retrains with one command, in about 2 hours per run on an A100.
 
 \subsection{Reproduction and comparison with baselines}
 
