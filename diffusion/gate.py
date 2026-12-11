@@ -1,25 +1,12 @@
-"""The reproduction gate (PROJECT_PLAN §3.4, M4-1): base CSDI's test MAE @10% over at least 3 seeds.
+"""The reproduction gate (PROJECT_PLAN §3.4): base CSDI's test MAE @10% over at least 3 seeds.
 
     uv run python -m diffusion.gate outputs/base_random_seed42 outputs/base_random_seed43 outputs/base_random_seed44
 
-Reads each run's random 10% test scores (``scores_test_random_0.1.json`` and its median, from
-``diffusion.score``) and writes ``results/gate.json``: each seed's MAE and RMSE, their mean ± SE
-(sample standard deviation over √n, as in BRITS's record), and the status:
-
-- ``PASS``: at least ``protocol.gate_min_seeds`` seeds, averaging at most ``protocol.gate_mae_at_10pct``;
-- ``FAIL``: as many seeds, averaging more;
-- ``INCOMPLETE``: fewer seeds. A partial read, not a gate result.
-
-Runs that would make the number mean something else are refused: a variant other than base, a
-seed given twice, configs that differ between the runs (the tracking-only ``validation`` block
-aside), scores not taken with the frozen holdout and sampler in ``configs/config.yaml``, scores of
-weights other than the run's ``model.pt`` (``model_sha256``), or a median that does not give the
-recorded MAE. Where the runs' config departs from the repo's, which is upstream's published setup
-(PROJECT_PLAN §3.4), every departure is listed in the record, as M4-1 requires.
-
-The record also carries M4-1's PaCO2/PaO2 check (``bad_value_check``). In BRITS (M3-3) a visible
-bad pH dragged same-hour PaCO2 and PaO2 guesses off by up to 6,796 standardized units (README,
-Learned baseline); the check shows whether CSDI's feature attention does the same.
+Writes ``results/gate.json``: each seed's MAE and RMSE, their mean ± SE, and the status, PASS or FAIL
+against ``protocol.gate_mae_at_10pct``, or INCOMPLETE below ``protocol.gate_min_seeds`` seeds. It refuses
+runs that would change what the number means (another variant, a repeated seed, differing configs, scores
+not of the run's weights or not taken the frozen way), and lists every departure from the repo's config.
+It also checks whether a visible bad pH drags CSDI's PaCO2 and PaO2 guesses, as it dragged BRITS's.
 """
 
 import argparse
@@ -36,7 +23,7 @@ from diffusion.score import scores_name
 from eval import EvalMasker, masked_mae, masked_rmse
 
 GATE_PATH = ROOT / "results" / "gate.json"
-# Where a run is logged, how it is watched, and which runs the harness launches (M6-2): not what one trains.
+# what a run is logged to and validated with, and which runs the sweep launches: not what one trains
 TRACKING_ONLY = ("tracking", "validation", "sweep")
 
 def mean_se(xs):
@@ -56,9 +43,8 @@ def flatten(config, prefix=""):
     return leaves
 
 def departures(config, reference):
-    """Every leaf where ``config`` differs from ``reference``, ``{key: [config's, reference's]}``.
-
-    The tracking-only blocks are left out: they cannot change what a run trains (README, Training).
+    """Every leaf where ``config`` differs from ``reference``, ``{key: [config's, reference's]}``, the
+    tracking-only blocks aside.
     """
     a, b = (flatten({k: v for k, v in c.items() if k not in TRACKING_ONLY}) for c in (config, reference))
     return {key: [a.get(key), b.get(key)] for key in sorted(a.keys() | b.keys()) if a.get(key) != b.get(key)}
@@ -85,21 +71,12 @@ def load_run(run_dir, protocol, name):
     return scores, config
 
 def bad_value_check(dataset, idx, median, cond, target, features=("PaCO2", "PaO2"), n_largest=5):
-    """Does a visible bad value drag the guesses around it? (M4-1; README, Learned baseline)
+    """Does a visible bad value drag the guesses around it?
 
-    ``median`` is a run's ``(N, T, D)`` guess for the patients ``idx``, scored on ``target`` with
-    ``cond`` visible. A patient *shows* a bad value when one of ``data.physionet.known_bad_values``
-    is visible to the model. Errors are in standardized units unless named raw. Returns:
-
-    - ``mae`` and ``rmse``, and each without every patient who shows a bad value, as the README
-      reports for BRITS;
-    - ``largest_misses``: the ``n_largest`` targets missed by most, each with its share of the
-      squared error and the visible bad values of its own feature in that patient, since a bad
-      value can also be carried along its own variable, as forward fill carries it;
-    - for each of ``features``: its MAE (standardized and raw), target count, and its largest miss
-      (record, hour, raw truth and guess, and whether that patient shows a bad value);
-    - ``next_to_a_visible_bad_ph``: every target of ``features`` at an hour where the patient's pH
-      is visible and bad, the case where BRITS's feature regression blew up.
+    ``median`` is a run's ``(N, T, D)`` guess for the patients ``idx``, scored on ``target`` with ``cond``
+    visible; a patient shows a bad value when one is visible to the model. Returns MAE and RMSE with and
+    without those patients, the largest misses, each of ``features``' MAE and largest miss, and every target
+    of ``features`` at an hour with a visible bad pH, where BRITS's feature regression blew up.
     """
     values, record_ids = dataset["values"][idx], dataset["record_ids"][idx]
     names, std, mean = list(dataset["features"]), dataset["std"], dataset["mean"]
@@ -212,7 +189,7 @@ def gate(run_dirs, dataset, config_path=CONFIG_PATH):
     }
 
 def main(argv=None):
-    """The command line: the reproduction gate over scored base runs (M4-1)."""
+    """The command line: the reproduction gate over scored base runs."""
     parser = argparse.ArgumentParser(description="The reproduction gate over scored base runs (M4-1).")
     parser.add_argument("run_dirs", nargs="+", type=Path, help="the base runs' output folders")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH, help="where the frozen protocol is read from")

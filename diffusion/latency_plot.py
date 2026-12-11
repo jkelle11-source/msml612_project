@@ -1,16 +1,10 @@
-"""M8-2's figure: test MAE against inference time per patient, from ``results/latency.json``.
+"""The latency figure: test MAE against inference time per patient, from ``results/latency.json``.
 
     uv run --group plots python -m diffusion.latency_plot      # results/latency.png and results/latency.pdf
 
-Two panels, one y-axis each, sharing the time axis, which starts at 0 so the distances read as ratios:
-
-- **Model size:** the four variants at the sweep's setting, and Ext 1+2 at d_model 128 and 256, its
-  d_model points joined in order. MAE over all 800 test patients.
-- **Diffusion steps T:** Ext 1+2 at d_model 64 with T 50, 100 and 200, joined in order. MAE without the
-  12 test patients whose record holds a known bad value, for all three (``diffusion.latency``).
-
-Each point carries its MAE ± SE (vertical) and the interquartile range of its timed batches
-(horizontal, usually narrower than the marker). Ext 1+2's points are filled; base, Ext 1 and Ext 2 are hollow.
+Two panels sharing a time axis from 0: model size (the four variants, and Ext 1+2 at d_model 128 and 256,
+MAE over all test patients) and diffusion steps (Ext 1+2 at T 50, 100 and 200, MAE without the 12 bad-value
+patients). Each point has its MAE ± SE and the IQR of its timed batches.
 """
 
 import argparse
@@ -67,8 +61,7 @@ def panel(ax, found, x_max):
         ax.plot(x, y, "o", markersize=8, markeredgewidth=1.5, markeredgecolor=colour,
                 markerfacecolor=colour if r["variant"] == "ext1+2" else "white", zorder=3)
 
-    # Labels: the points at the sweep's setting sit at almost one time, so their labels are spread apart
-    # vertically, to the left; every other label sits beside its point, on the side with room.
+    # The points at the sweep's setting sit at almost one time, so their labels are spread out to the left.
     stacked = sorted((r for r in found if (r["d_model"], r["steps"]) == (64, 50)), key=lambda r: r["mae"]["mean"])
     heights = spread([r["mae"]["mean"] for r in stacked], 0.07 * (y_max - y_min))
     for r, height in zip(stacked, heights):
@@ -105,7 +98,7 @@ def figure(found, latency):
     return fig
 
 def main(argv=None):
-    """The command line: M8-2's MAE-vs-inference-time figure."""
+    """The command line: the MAE-vs-inference-time figure."""
     parser = argparse.ArgumentParser(description="M8-2's MAE-vs-inference-time figure.")
     parser.add_argument("--latency", type=Path, default=LATENCY)
     parser.add_argument("--sweep", type=Path, default=SWEEP)

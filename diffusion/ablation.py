@@ -1,46 +1,13 @@
-"""The ablation's driver (M8-1): three one-factor studies on the best variant, trained and scored as the sweep is.
+"""Train and score the ablation's three one-factor studies, as the sweep is.
 
-    uv run python -m diffusion.ablation --study d_model --tag ablation --out <a folder on Google Drive>
+    uv run python -m diffusion.ablation --study d_model --tag ablation --out <folder>
 
-Three bounded studies, not a grid (PROJECT_PLAN §5; M8-1's GitHub issue, #23). Each moves
-one setting away from the sweep's, at seeds 42-44, every other setting the sweep's:
-
-- ``d_model``: ``diffusion.channels`` at 64 / 128 / 256 (``model.d_model_sweep``) on Ext 1+2, the best
-  variant (M7-2), in the random regime, with ``model.n_heads`` fixed at 8 (§3.6); scored on the random
-  holdout;
-- ``steps``: the diffusion steps T, ``diffusion.num_steps``, at 50 / 100 / 200 on Ext 1+2 in the random
-  regime, each a full retrain; scored on the random holdout. T moves alone: the schedule keeps upstream's
-  beta range (quad, 1e-4 to 0.5), so a longer chain spends more of its steps near pure noise (README,
-  The ablation);
-- ``encoder_layers``: Ext 1's encoder depth, ``model.mask_encoder_layers``, at 1 / 2 / 3 on the two
-  variants with that encoder: Ext 1+2 in the random regime, the only one it is trained in, and Ext 1
-  block-aware, its primary regime (§3.1, §4.1: a random-trained model's block score only checks how it
-  carries over to blocks); each scored on the random and the block holdout.
-
-The sweep's own value of each setting (64, 50, 2) is not trained again: the sweep's runs at seeds
-42-44 are those cells. So each study trains its other two values, 24 runs in all. Each value trains
-into ``<out>/<study>_<value>`` (e.g. ``<out>/d_model_128``) with ``diffusion.sweep.sweep``, so a run
-goes on where a lost session stopped and trains and is scored on ``protocol.paired_gpu`` from committed
-code (each folder's ``sweep.json`` records the tag and commit). Each run is tagged on wandb with its
-study and value (``d_model_128``) besides ``--tag``, since every value's run of a cell has the cell's
-name. The same command, run again in a new session, finishes what the last one started.
-
-To reproduce a cell elsewhere (M10-1 review), ``--seeds`` narrows a study to some of its seeds and
-``--unpaired`` lets it train and score on any GPU or the CPU, from uncommitted code too, as
-``diffusion.sweep``'s flag does. Such runs check the code, not the ablation: they are not paired with
-the sweep's runs.
-
-A value's run is paired with the sweep's run of its cell at that seed, not with the study's other
-runs, and its study unpairs what it changes: T changes no starting weight and no random number drawn,
-dropout's included (its timesteps come from the same draws, spread over 0 to T - 1, with the same
-noise); the encoder's depth changes that encoder's starting weights and, since a deeper encoder has more
-dropout layers, every dropout mask; ``d_model`` changes every starting weight and every dropout mask,
-leaving the batches, the train masks and the diffusion draws paired.
-
-Ablation runs validate every ``VALIDATE_EVERY`` epochs, not the sweep's 10. Validation is tracking only:
-every stream is reseeded at the start of each epoch (``diffusion.streams``), so it leaves training
-unchanged, and at T = 200 the sweep's 20 passes would take about an hour a run. A run lost with its
-session redoes at most that many epochs, since its checkpoint is written after each validated epoch.
+Each study moves one setting away from the sweep's, at seeds 42-44: ``d_model`` (64 / 128 / 256) and the
+diffusion steps T (50 / 100 / 200) on Ext 1+2 in the random regime, and the mask encoder's layers
+(1 / 2 / 3) on Ext 1+2 random and Ext 1 block-aware. The sweep's runs stand for each study's own value, so
+24 runs in all, each value in ``<out>/<study>_<value>``. Like ``diffusion.sweep``, the command resumes where
+a session stopped; ``--seeds`` and ``--unpaired`` retrain a cell elsewhere. Runs validate every
+``VALIDATE_EVERY`` epochs, since validation only tracks training and is slow at T = 200.
 """
 
 import argparse
@@ -55,10 +22,7 @@ from diffusion.sweep import cells, sweep
 
 SEEDS = (42, 43, 44)
 VALIDATE_EVERY = 50
-# Each study's one setting (config block, key), its values, the variants it trains in each regime (in the
-# order it trains them, the random regime first as in the sweep) and the holdouts it scores. The encoder's
-# depth trains Ext 1 block-aware, its primary regime (PROJECT_PLAN §3.1, §4.1), and Ext 1+2 in the random
-# regime, the only one it is trained in (settled at the review of M8-1's driver).
+# Each study: its setting (config block, key), values, variants per regime (random first) and holdouts.
 STUDIES = {
     "d_model": {"setting": ("diffusion", "channels"), "values": (64, 128, 256),
                 "runs": {"random": ("ext1+2",)}, "holdouts": ("random",)},
@@ -111,9 +75,7 @@ def ablate(config, dataset, out, study, tag, device, seeds=SEEDS, paired=True, w
     return run_dirs
 
 def main(argv=None):
-    """The command line: train and score one of M8-1's ablation studies, going on where a session
-    stopped.
-    """
+    """The command line: train and score one ablation study, resuming where a session stopped."""
     parser = argparse.ArgumentParser(description="Train and score one of M8-1's ablation studies, going on where a "
                                                  "session stopped.")
     parser.add_argument("--study", required=True, choices=list(STUDIES))

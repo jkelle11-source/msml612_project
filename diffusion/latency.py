@@ -1,50 +1,18 @@
-"""M8-2: inference latency per variant, d_model and T, joined with each setting's test MAE.
+"""Inference latency per variant, d_model and T, joined with each setting's test MAE.
 
     uv run python -m diffusion.latency measure      # on the GPU: results/latency.json (about 1.5 h on an A100)
     uv run python -m diffusion.latency table        # anywhere: results/latency.md, from latency.json + the MAE records
     uv run --group plots python -m diffusion.latency_plot      # results/latency.png and .pdf
 
-**What is timed.** One batch of the frozen scoring pass, exactly as ``diffusion.score`` runs it:
-``EvalSampler.batches`` on ``protocol.eval_batch_size`` (16) test patients, ``protocol.eval_n_samples``
-(100) draws of T denoising steps each, with deterministic kernels and ``protocol.tf32``, the draws
-copied back to the CPU. The unit reported is seconds per patient: a batch's seconds over its patients.
+Times one batch of the frozen scoring pass as ``diffusion.score`` runs it (16 test patients, 100 draws) for
+the four variants at the sweep's setting and Ext 1+2 at d_model 128 and 256 and at T 100 and 200, and
+reports seconds per patient. The weights are untrained: speed depends on a model's shape, not its weights.
+All settings are timed in one session, the GPU synchronized before each clock reading, after untimed warm-up
+rounds and in an order shuffled each round; the median over rounds is reported with its IQR. On a host with
+many CPUs, cap the threads (``OMP_NUM_THREADS`` and the like at 6).
 
-**Which settings** (``POINTS``): the four variants at the sweep's setting (d_model 64, T 50), and Ext 1+2,
-the ablation's variant, at d_model 128 and 256 and at T 100 and 200 (M8-1's studies), 8 in all. Encoder
-depth is left out: the encoders run once per batch, not once per denoising step (``CSDI_base.evaluate``),
-so depth 1 and 3 scored in the same time as each other (``results/ablation.json``).
-
-**The weights are untrained**, each model built from its config at seed ``MODEL_SEED``. How long a pass
-takes depends on the model's shape (the operations it runs and their sizes), not on its weights' values,
-so no trained run folder is needed. ``table`` checks this against the ablation's own scoring passes of
-the trained models, timed on RunPod's A100 (``recorded``): measured on the same kind of machine, the two
-should agree to within a few percent.
-
-**The protocol**, so that the settings are compared fairly:
-
-- all 8 models are timed in one session on one machine, since the same GPU model ran the same pass at
-  different speeds on two machines (d_model 64: 2,343 s on Colab's G4, about 1,815 s on RunPod);
-- ``torch.cuda.synchronize()`` before each clock reading (``time.perf_counter``), so the clock stops when
-  the GPU has finished, not when the work was queued;
-- ``warmup`` untimed rounds first (their seconds are kept apart in the record), each setting's first
-  batch paying one-time costs: loading kernels, picking algorithms, reserving memory;
-- then ``rounds`` timed rounds, each running every setting once, in an order shuffled per round from
-  ``order_seed``, so a slow drift (heat, a neighbour on the host) falls on every setting alike. Round r
-  gives every setting the same patients, the test split's batch r;
-- the median of the rounds is reported, with its interquartile range;
-- CPU threads are capped (``--max-threads``): torch sizes its thread pool from the host's CPUs (128 on a
-  RunPod A100 host) rather than the pod's share (about 15), and contention for them slowed training
-  4-fold in M8-1 (README, The ablation). Set ``OMP_NUM_THREADS`` and the like to 6, as M8-1's pods did.
-
-The record is written after every round (``complete`` false until the last), so a lost session keeps
-what it measured. A rerun starts again rather than resuming, since resuming would mix two sessions.
-
-**MAE** (``rows``): test MAE at 10% on the random holdout, mean ± SE over seeds 42-44 for every point,
-the ablation's seeds, so the same model has one value wherever it appears. The variants come from
-``results/sweep.json``, d_model 128 and 256 from ``results/ablation.json``. The T points use the MAE
-without the 12 test patients whose record holds a known bad value (``ablation.json``'s ``mae_without``,
-planned before any M8 run), on all three T values: two impossible pH readings blow up T 100's and
-T 200's MAE over all patients (README, The ablation: "Caveat: the T table").
+The MAE is test MAE at 10% on the random holdout over seeds 42-44. The T points use it without the 12
+bad-value patients, since two impossible pH readings blow up T 100's and T 200's MAE over all patients.
 """
 
 import argparse
@@ -90,9 +58,8 @@ POINTS = {
     "ext1+2_T200": {"variant": "ext1+2", "d_model": 64, "steps": 200},
 }
 
-# What the figure and table show, panel by panel: (panel, label, point, where its MAE comes from). The
-# Ext 1+2 model at d_model 64 and T 50 appears in both panels, read over all patients in one and without
-# the bad-value patients in the other.
+# (panel, label, point, MAE source). Ext 1+2 at d_model 64 and T 50 is in both panels: over all
+# patients in one, without the bad-value patients in the other.
 ROWS = [
     ("size", "base", "base", ("sweep", "base")),
     ("size", "Ext 1", "ext1", ("sweep", "ext1")),
@@ -106,9 +73,8 @@ ROWS = [
 ]
 READS = {"mae": "all 800 test patients", "mae_without": "without the 12 bad-value test patients"}
 
-# The ablation's scoring passes of the trained models on RunPod's A100, for the cross-check: (study,
-# values) whose ext1+2 random-regime runs have the point's shape. d_model 64 at the sweep's depth was not
-# run there; encoder depths 1 and 3 have its shape but for the mask encoder, which runs once per batch.
+# The ablation's recorded scoring passes on RunPod's A100, for the cross-check: (study, values) whose
+# runs have the point's shape.
 RECORDED = {
     "ext1+2": ("encoder_layers", ("1", "3"), "encoder layers 1 and 3"),
     "ext1+2_d128": ("d_model", ("128",), "the same shape"),
@@ -176,10 +142,11 @@ def machine(device, tf32):
 
 def measure(config, dataset, device, points=POINTS, rounds=10, warmup=1, order_seed=0, n_samples=None,
             batch_size=None, path=None, max_threads=16, log=print, clock=time.perf_counter):
-    """Time one scoring batch of every setting in ``points``, ``warmup`` untimed rounds then ``rounds`` timed
-    ones (see the module docstring); returns the record, written to ``path`` after every round if given.
+    """Time one scoring batch of every setting in ``points``: ``warmup`` untimed rounds, then ``rounds`` timed
+    ones; returns the record, written to ``path`` after every round if given.
 
-    ``n_samples`` and ``batch_size`` default to the frozen protocol's; set them only for a quick check."""
+    ``n_samples`` and ``batch_size`` default to the protocol's; set them only for a quick check.
+    """
     if torch.get_num_threads() > max_threads:
         raise RuntimeError(f"torch uses {torch.get_num_threads()} CPU threads, more than {max_threads}: set "
                            f"{', '.join(THREAD_VARIABLES)} (6 on a RunPod A100 pod) before starting")
@@ -330,7 +297,7 @@ def markdown(latency, found):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
-    """The command line: inference latency per variant, d_model and T (M8-2)."""
+    """The command line: inference latency per variant, d_model and T."""
     parser = argparse.ArgumentParser(description="Inference latency per variant, d_model and T (M8-2).")
     commands = parser.add_subparsers(dest="command", required=True)
     m = commands.add_parser("measure", help="time every setting on this GPU (about 1.5 h on an A100)")

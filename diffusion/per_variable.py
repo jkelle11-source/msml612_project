@@ -1,49 +1,17 @@
-"""The per-variable analysis (M9-2): each of the 35 variables' paired Δ, the top and bottom improvers, and
-whether Ext 2's gains concentrate on high-autocorrelation variables.
+"""The per-variable analysis: each of the 35 variables' paired Δ, the top and bottom improvers, and whether
+Ext 2's gains concentrate on high-autocorrelation variables (PROJECT_PLAN §4.2).
 
     uv run python -m diffusion.per_variable                    # writes results/per_variable.json and .md
     uv run python -m diffusion.per_variable --skip-post-hoc    # without the sweep's medians: no post-hoc column
     uv run --group plots python -m diffusion.per_variable_plot # the figures
 
-Reads each run's per-variable test MAE at 10% (random regime, random holdout) from the results store
-(``results/sweep.json``), in standardized units, and the dataset, for each variable's scaling, its
-held-out count and its autocorrelation. The paired statistics and the verdict are ``diffusion.headline``'s
-(PROJECT_PLAN §3.3, §3.5): a Δ is taken seed by seed, its SE is over seeds 42-46, "SE-separated" means
-Δ ± SE clears 0, and the 95% CI uses t at 4 df.
-
-- **Contrasts.** The best variant against base (``Ext 1+2 − base``; PROJECT_PLAN §3.5: "lowest mean test
-  MAE, not separated from base"), and Ext 2's effect, alone (``Ext 2 − base``) and beside Ext 1
-  (``Ext 1+2 − Ext 1``).
-- **Relative Δ** is the Δ over the subtracted variant's mean MAE for that variable. The top and bottom
-  improvers are ranked by it, since a variable's MAE in standardized units ranges over tenfold and an
-  absolute Δ would rank the badly imputed variables first. Each comes with its SE, its CI and its number
-  of held-out values; fewer than ``FEW_TARGETS`` is flagged, as is every variable in ``UNTRUSTED``.
-- **Chance.** With no true effect, a Δ clears ±1 SE at 4 df 37% of the time, so about 13 of 35 would
-  separate by chance. The record counts how many did, and nothing corrects for the 35 comparisons.
-- **The split** between separated gains and harms (exploratory, chosen after the rankings were seen) is
-  tested at the level of seeds, not variables: every variable's Δ comes from the same 5 pairs of runs,
-  so the 35 move together seed by seed and are not independent coin flips. The p-value flips the sign
-  of whole seeds' Δs, over all 2^5 = 32 patterns, and counts the patterns whose |gains − harms| is at
-  least the one observed. Flipping every seed swaps gains and harms, so 5 seeds cannot give less than
-  2/32 = 0.0625.
-- **Autocorrelation** of a variable is the correlation of its standardized values one hour apart, over
-  every pair of consecutive hours both observed in a training patient, with the known bad values left
-  out. Only variables charted often enough to give ``MIN_PAIRS`` such pairs get one: the vitals and the
-  blood gases. The labs, charted every 7-18 hours, have too few hourly pairs (at most 344) to measure it
-  at the lag Ext 2's staleness works on, and a correlation over successive values at any gap would rank
-  them highest only because their variance is mostly between patients. That pooled correlation still
-  counts some between-patient variance (a patient whose HR sits high all stay gives high pairs), so a
-  within-patient version, each patient's mean over its observed values removed first, is kept beside it.
-- **The hypothesis** (PROJECT_PLAN §4.2): Ext 2's gains concentrate on high-autocorrelation variables,
-  HR and SysABP named. Two checks: the named variables' Δs, and the Spearman rank correlation between
-  autocorrelation and relative Δ over the variables that have one, without ``UNTRUSTED``, with a
-  permutation p-value. Under the hypothesis it is negative (higher autocorrelation, larger gain). The
-  same ρ against the within-patient autocorrelation is a robustness check.
-- **Post-hoc** (PROJECT_PLAN §3.5): each Δ again without the 12 test patients whose record holds a known
-  bad value (``diffusion.headline.bad_value_patients``). It needs each random-regime run's
-  ``median_test_random_0.1.npy`` in ``--sweep-dir`` (``outputs/sweep``, from Drive), each checked to give
-  the store's MAE. The cut was fixed on Nov 25, after the sweep's pooled results were seen, so it is
-  post-hoc for these contrasts, as in ``diffusion.headline``, and changes no verdict.
+Each run's per-variable test MAE at 10% (random regime and holdout) comes from the results store, with
+``diffusion.headline``'s paired statistics and verdict. Variables are ranked by relative Δ (over the
+subtracted variant's MAE), since standardized MAE ranges over tenfold. The split between gains and harms
+is tested by flipping whole seeds' signs, since every variable's Δ comes from the same 5 pairs of runs.
+Autocorrelation is the correlation of standardized values one hour apart in training patients, for the
+variables charted often enough (``MIN_PAIRS``); the hypothesis check is Spearman's ρ between it and Ext 2's
+relative Δ, with a permutation p-value. The post-hoc column drops the 12 bad-value patients.
 """
 
 import argparse
@@ -65,8 +33,8 @@ REGIME, HOLDOUT = "random", "random/0.1"
 BEST = "ext1+2"                             # PROJECT_PLAN §3.5: lowest mean test MAE, not separated from base
 CONTRASTS = {"best": difference(BEST, "base"), "ext2": difference("ext2", "base"),
              "ext2_beside_ext1": difference("ext1+2", "ext1")}
-# Per-variable MAE not to trust (README, Dataset): known bad values widen pH's and Temp's scaling and can
-# dominate their MAE; PaCO2 and PaO2 are exposed to a visible bad pH at the same hour.
+# Per-variable MAE not to trust: known bad values widen pH's and Temp's scaling and can dominate their
+# MAE, and PaCO2 and PaO2 sit beside a visible bad pH at the same hour.
 UNTRUSTED = ("pH", "Temp", "PaCO2", "PaO2")
 NAMED = ("HR", "SysABP")                    # §4.2's high-autocorrelation variables (SysABP for SpO2)
 FEW_TARGETS = 30
@@ -129,11 +97,8 @@ def separated_split(deltas):
 def seed_flip_test(per_seed):
     """Two-sided p-value of the gains-vs-harms split, flipping whole seeds' signs.
 
-    ``per_seed`` is each variable's ``{seed: Δ}``. Every variable's Δ comes from the same runs, so a seed
-    whose extension run happened to do well tilts every variable at once; flipping a seed's sign for all
-    variables together keeps that shared noise, where a binomial test over variables would treat them as
-    independent. Exact over all 2^n sign patterns; flipping every seed gives the same |gains − harms|, so
-    the smallest possible p is 2 / 2^n.
+    Every variable's Δ comes from the same runs, so flipping a seed's sign for all variables at once keeps their
+    shared noise. Exact over all 2^n sign patterns; the smallest possible p is 2 / 2^n.
     """
     seeds = sorted(per_seed[0], key=int)
     deltas = np.array([[row[seed] for seed in seeds] for row in per_seed]).T     # (seeds, variables)
@@ -221,9 +186,7 @@ def per_variable(store, dataset, protocol, clean=None):
         return {"improvers": order[:TOP], "worst": order[::-1][:TOP]}
 
     def tally(key):
-        """Contrast ``key``'s count of SE-separated gains and harms, against chance, with the seed-flip
-        test.
-        """
+        """Contrast ``key``'s count of SE-separated gains and harms, against chance, with the seed-flip test."""
         rows = [variables[v]["contrasts"][key] for v in features]
         gains = sum(r["se_separated"] and r["delta"] < 0 for r in rows)
         harms = sum(r["se_separated"] and r["delta"] > 0 for r in rows)
@@ -232,8 +195,7 @@ def per_variable(store, dataset, protocol, clean=None):
                 "expected_by_chance": round(NULL_SEPARATION * len(rows), 1), "of": len(rows),
                 "ci_excludes_0": sum(r["ci_excludes_0"] for r in rows),
                 "negative": sum(r["delta"] < 0 for r in rows),
-                # exploratory, chosen after the rankings were seen: is the split uneven beyond what the
-                # seeds' shared noise gives? Flips whole seeds, since the variables are not independent.
+                # exploratory: is the split uneven beyond the seeds' shared noise?
                 "split_test": {"note": "exploratory: chosen after the rankings were seen",
                                "p": flip["p"], "patterns": flip["patterns"], "smallest_p": flip["smallest_p"]}}
 
@@ -249,8 +211,7 @@ def per_variable(store, dataset, protocol, clean=None):
                                           [variables[v]["contrasts"][key]["relative"] for v in measured])
                             for key in ("ext2", "ext2_beside_ext1")},
     }
-    # Exploratory, chosen after the rankings were seen (the top improvers are sparsely charted labs): does
-    # any contrast's relative Δ follow how densely a variable is charted, over every trusted variable?
+    # Exploratory: does a contrast's relative Δ follow how densely a variable is charted?
     trusted = [v for v in features if v not in UNTRUSTED]
     density = {"note": "exploratory: chosen after the rankings were seen", "variables": len(trusted),
                "spearman": {key: spearman([ac[v]["observed"] for v in trusted],
@@ -363,7 +324,7 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
-    """The command line: the per-variable analysis (M9-2)."""
+    """The command line: the per-variable analysis."""
     parser = argparse.ArgumentParser(description="The per-variable analysis (M9-2).")
     parser.add_argument("--store", type=Path, default=RESULTS / "sweep.json")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

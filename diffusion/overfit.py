@@ -1,29 +1,12 @@
-"""Extension 1's overfit sanity check (M4-2): can the model with the MissingnessEncoder fit a tiny subset?
+"""Ext 1's overfit sanity check: can the model with the MissingnessEncoder fit a tiny subset?
 
     uv run python -m diffusion.overfit
 
-Takes the first ``N_PATIENTS`` patients of the train split, splits each with ``BlockEvalMasker``
-(the frozen block holdout, M2-4), and trains the Ext 1 model for ``EPOCHS`` epochs on exactly
-that split: the conditioning mask is the block holdout's, so the loss is taken on the very
-targets the check scores. That is the point of an overfit check, and it is why the number says
-nothing about how Ext 1 imputes unseen values. It then scores the block targets with the frozen
-sampler (2021, 100 draws, median) and passes at MAE below ``MAE_BAR``, standardized. It also
-records the encoder's gradient norm on the last step, which must be nonzero for the encoder to
-train at all, and how far its gate (which starts at 0) has opened. The holdout and the sampler
-are read from the same config as the model.
-
-The base model goes through the same protocol and is recorded beside it as ``base_reference``
-(M4-2 review), for scale: the check asks whether a model can memorise 10 patients, and a model
-with more weights to memorise with may get there sooner, so the gap between the two is not an
-effect of Ext 1. Whether Ext 1 helps waits for the paired 5-seed sweep (PROJECT_PLAN §4.1).
-
-Departure from the issue's wording, recorded in the output: 10 patients are a single batch, so
-an epoch of the training loop would be one optimizer step, and 50 such steps leave a diffusion
-model far from fitting anything. Each epoch here takes ``steps_per_epoch`` steps on the same
-batch. Everything else is the training loop's: Adam with the config's lr and weight decay, its
-learning-rate drops at the same fractions of the epochs, the run's random streams.
-
-Writes ``results/ext1_overfit.json``.
+Trains Ext 1 on ``N_PATIENTS`` training patients split by the frozen block holdout, with the loss on the very
+targets it then scores, so it checks that the model can memorise, not how it imputes. It passes at a
+standardized MAE below ``MAE_BAR`` with a nonzero encoder gradient, and records how far the gate opened.
+Base goes through the same run for scale. Ten patients are one batch, so each epoch takes
+``steps_per_epoch`` steps. Writes ``results/ext1_overfit.json``.
 """
 
 import argparse
@@ -131,7 +114,7 @@ def overfit(config, dataset, seed=42, device="cpu", epochs=EPOCHS, steps_per_epo
 BASE_FIELDS = ("n_parameters", "status", "mae", "rmse", "loss_first_epoch", "loss_last_epoch", "seconds")
 
 def main(argv=None):
-    """The command line: extension 1's overfit sanity check (M4-2)."""
+    """The command line: Ext 1's overfit sanity check."""
     parser = argparse.ArgumentParser(description="Extension 1's overfit sanity check (M4-2).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")

@@ -1,40 +1,12 @@
-"""The ablation's table (M8-1): each study's values against the sweep's, as paired Δ ± SE with a 95% CI and a verdict.
+"""The ablation's table: each study's values against the sweep's, as paired Δ ± SE with a 95% CI and a verdict.
 
-    uv run python -m diffusion.ablation_table --ablation <the ablation's folder> --sweep-dir <the sweep's folder>
+    uv run python -m diffusion.ablation_table --ablation <ablation folder> --sweep-dir <sweep folder>
 
-Reads the run folders, not wandb: the read without the bad-value patients needs each run's saved
-median. A study's value that is the sweep's (64, 50, 2) is read from the sweep's folder, whose runs
-at seeds 42-44 are those cells (``diffusion.ablation``); the others from ``<ablation>/<study>_<value>``.
-Writes ``results/ablation.json`` (every number, and each ablation run's manifest entry) and
-``results/ablation.md`` (the tables). Nothing is written, and every problem is listed, unless:
-
-- every run finished and its folder is consistent (``diffusion.manifest.entry``: its final weights, its
-  curve, toggles and regime, the GPU it trained and was scored on), and each of its study's holdouts
-  was scored the frozen way with its median beside it (``diffusion.sweep.final_scoring``), a median
-  that gives exactly its scores' MAE;
-- the sweep's runs in ``--sweep-dir`` are the ones ``results/sweep_manifest.json`` records (the same
-  final weights, from its commit), so the third value is M7-2's runs and no other copy of them;
-- the ablation's folders were started with one tag and one commit, and the rerun check
-  (``<ablation>/rerun-check``: the sweep's ext1+2 at seed 42 trained again from that commit)
-  reproduces the sweep's run exactly (``diffusion.sweep.reproduces``). Only then do the sweep's runs,
-  from the sweep's own commit, stand for the studies' third value;
-- each run's config is the sweep's run's at its regime, variant and seed but for the study's setting
-  (how a run validates aside: it does not touch training);
-- each run's pairing hashes are the sweep's run's, but for those its study moves on purpose
-  (``MOVES``): ``d_model`` resizes every weight, and the encoder's depth changes that encoder's weights
-  alone. T changes none: its runs make the sweep's runs' very draws, the timesteps they give aside.
-
-Each run is set against the sweep's run of its own cell (regime, variant and seed): ``d_model`` and T
-on Ext 1+2 in the random regime, the encoder's depth on Ext 1+2 random and on Ext 1 block-aware, its
-primary regime (PROJECT_PLAN §3.1, §4.1; ``diffusion.ablation.STUDIES``). One factor at a time: each
-study keeps every other setting at the sweep's, so T is swept at the sweep's ``d_model`` (64) alone,
-the plan's reduced design (§5), and with upstream's beta range, so the T table says how many of each
-chain's steps sit near pure noise (``near_pure_noise``). For each study, cell and holdout, each value's
-test MAE at 10% (mean ± SE over seeds 42-44), and each value but the sweep's against the sweep's:
-paired Δ ± SE, its 95% CI (t at 2 df, ±4.303 SE) and its verdict by the ±1 SE bar, as M7-2's
-(``diffusion.headline``). Beside each Δ, the same Δ without the test patients whose record holds a
-known bad value (``headline.bad_value_patients``): planned before any M8 run (PROJECT_PLAN §3.5,
-Nov 25), a secondary result that changes no verdict, labelled SE-separated where it clears ±1 SE.
+Reads the run folders, since the read without the bad-value patients needs each run's saved median, and
+writes ``results/ablation.json`` and ``results/ablation.md``. It writes nothing, and lists every problem,
+unless every run finished and is consistent, the sweep's runs are the ones the manifest records, the rerun
+check reproduced the sweep's run, and each run's config and pairing hashes are the sweep's run's but for
+the study's setting. The sweep's runs at seeds 42-44 stand for each study's own value.
 """
 
 import argparse
@@ -56,22 +28,22 @@ from diffusion.sweep import final_scoring, reproduces
 from eval import masked_mae
 from models.build import build_model
 
-# The pairing hashes each study changes on purpose; every other one must be the sweep's run's. T changes
-# none: the diffusion hash is of the stream's generator state after each step, and drawing a timestep
-# from range(T) takes the generator as far whatever T is, so a T run makes the sweep run's draws.
+# The pairing hashes each study changes on purpose. T changes none: a timestep drawn from range(T)
+# advances the generator as far whatever T is.
 MOVES = {"d_model": ("init_shared", "init_mask_encoder", "init_time_encoder"),
          "steps": (),
          "encoder_layers": ("init_mask_encoder",)}
 LABELS = {"d_model": "d_model", "steps": "T", "encoder_layers": "encoder layers"}
-RERUN = "ext1+2_random_seed42"          # the sweep's run the rerun check trains again (README, The ablation)
+RERUN = "ext1+2_random_seed42"          # the sweep's run the rerun check trains again
 # P(|Δ| > SE) for a contrast with no true effect at 3 seeds: P(|T| > 1), T Student's t with 2 df
 NULL_SEPARATION = 1 - 3 ** -0.5
-# The data's signal, sqrt(alpha_bar_t), under which a diffusion step counts as near pure noise (README, The ablation)
+# A step is near pure noise when the data's signal, sqrt(alpha_bar_t), is under this.
 NEAR_PURE_NOISE = 0.05
 
 def near_pure_noise(config, steps):
     """How many of a ``steps``-step chain's steps leave the data's signal under ``NEAR_PURE_NOISE``, by the
-    reused model's own schedule at ``config``'s beta range (the T study keeps it, settled at the review of #64)."""
+    reused model's schedule at ``config``'s beta range.
+    """
     model = build_model(with_variant(study_config(config, "steps", steps), "base"), "cpu")
     return int((np.sqrt(model.alpha) < NEAR_PURE_NOISE).sum())
 
@@ -100,7 +72,7 @@ def study_folders(ablation_dirs):
 
 def config_differences(config, sweeps):
     """The dotted keys ``config`` differs from the sweep's run's config ``sweeps`` in, how a run validates aside."""
-    sweeps = {**sweeps, "model": {"mask_encoder_layers": 2, **sweeps["model"]}}     # saved before M8-1: depth 2
+    sweeps = {**sweeps, "model": {"mask_encoder_layers": 2, **sweeps["model"]}}     # older configs: depth 2
     ours, theirs = flatten(config), flatten(sweeps)
     return sorted(key for key in ours.keys() | theirs.keys()
                   if not key.startswith("validation.") and ours.get(key) != theirs.get(key))
@@ -270,7 +242,7 @@ def table(ablation_dirs, sweep_dir, rerun_dir, dataset, config, manifest, studie
     return record
 
 def delta_text(stats):
-    """``+0.0031 ± 0.0019``, signed as M7-2's table signs a Δ."""
+    """``+0.0031 ± 0.0019``, signed as the headline table signs a Δ."""
     return f"{signed(stats['mean'])} ± {stats['se']:.4f}"
 
 def ci(stats):
@@ -336,7 +308,7 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
-    """The command line: the ablation's table: each value against the sweep's (M8-1)."""
+    """The command line: the ablation's table."""
     parser = argparse.ArgumentParser(description="The ablation's table: each value against the sweep's (M8-1).")
     parser.add_argument("--ablation", type=Path, nargs="+", required=True,
                         help="the ablation's folder(s), holding <study>_<value> folders (two if two accounts ran it)")

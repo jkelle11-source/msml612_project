@@ -1,29 +1,13 @@
-"""Keep each held-out position's posterior mean and spread, for the conformal intervals (M9-3).
+"""Keep each held-out value's posterior mean and spread, for the conformal intervals (PROJECT_PLAN §4.3).
 
     uv run python -m diffusion.posterior outputs/sweep/ext1+2_random_seed42 [more run folders ...]
 
-PROJECT_PLAN §4.3: the studentized score s = |x - mu| / (sigma + eps) needs, at every position, the
-mean mu and standard deviation sigma of K = 50 posterior draws. ``diffusion.score`` keeps only the
-median of its 100 draws, so this is a pass of its own over a finished run's final weights. It is the
-frozen sampler (``eval_sampling_seed``, ``eval_batch_size``, PROJECT_PLAN §3.3) at K = 50 draws in
-place of the protocol's 100, on the frozen holdout's conditioning mask, so no held-out value reaches
-the draws. The model is rebuilt and checked as ``diffusion.score`` does: a run without
-``summary.json`` is refused, and so is a ``model.pt`` that is not the final weights it records.
-
-Each run folder gets three files per holdout, named for what was drawn (e.g. ``test_random_0.1``):
-
-- ``posterior_test_random_0.1.npz``: ``mean`` and ``std``, ``(N, 48, 35)`` float32 in the split's
-  patient order (``dataset["test_idx"]``). ``std`` is the sample standard deviation (ddof 1) over the
-  K draws. Small (about 10 MB): what the conformal analysis reads.
-- ``draws_test_random_0.1.npy``: the K draws themselves, ``(K, N, 48, 35)`` float32 (about 270 MB at
-  K = 50 on the test split), for M10-1's fan plots. ``--no-draws`` skips it.
-- ``posterior_test_random_0.1.json``: the holdout's and sampler's settings, the GPU, TF32,
-  ``model_sha256``, seconds, and two sanity checks on the held-out values: the MAE of the K draws'
-  median (compare with ``scores_test_random_0.1.json``'s 100-draw MAE) and of their mean.
-
-A holdout already drawn for the same weights, draw count and frozen settings is skipped, so a
-lost session restarts where it stopped. Not a paired comparison, so no GPU is enforced; every record
-names its GPU, and one GPU model should draw every run of one study.
+``diffusion.score`` keeps only the median of its 100 draws, so this is a pass of its own over a finished run's
+final weights: the frozen sampler at K = 50 draws, on the frozen holdout. Each run folder gets, per holdout,
+``posterior_test_<holdout>_0.1.npz`` (``mean`` and ``std``, ddof 1, ``(N, 48, 35)``), the draws themselves
+(``draws_test_<holdout>_0.1.npy``, about 270 MB; ``--no-draws`` skips them) and a ``.json`` record with the
+settings and two sanity MAEs. A holdout already drawn with the same weights and settings is skipped, so a
+lost session restarts where it stopped.
 """
 
 import argparse
@@ -78,7 +62,7 @@ def draw_posterior(run_dir, dataset, device, holdout="random", fraction=None, sp
     ``fraction`` defaults to ``protocol.eval_holdout_fraction`` (10%). Skips the pass, returning the
     record already written, if this holdout was drawn before for the same weights and settings.
     """
-    use_deterministic_kernels()                 # before any CUDA work (README, Training)
+    use_deterministic_kernels()                 # before any CUDA work
     protocol = yaml.safe_load(Path(config_path).read_text())["protocol"]
     tf32 = protocol.get("tf32", False)
     use_tf32(tf32)
@@ -151,7 +135,7 @@ def draw_posterior(run_dir, dataset, device, holdout="random", fraction=None, sp
     return record
 
 def main(argv=None):
-    """The command line: keep each held-out position's posterior mean and spread (M9-3)."""
+    """The command line: keep each held-out value's posterior mean and spread."""
     parser = argparse.ArgumentParser(description="Keep each held-out position's posterior mean and spread (M9-3).")
     parser.add_argument("run_dirs", type=Path, nargs="+", help="finished run folders, e.g. outputs/sweep/ext1+2_random_seed42")
     parser.add_argument("--holdouts", nargs="+", choices=HOLDOUTS, default=["random", "block"])

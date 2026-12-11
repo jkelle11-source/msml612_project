@@ -1,15 +1,10 @@
-"""M9-2's figures, from ``results/per_variable.json`` (``diffusion.per_variable``).
+"""The per-variable figures, from ``results/per_variable.json``.
 
     uv run --group plots python -m diffusion.per_variable_plot     # results/per_variable_deltas and _autocorrelation, .png and .pdf
 
-Needs only numpy and matplotlib, which the optional ``plots`` dependency group adds, as for
-``diffusion.trajectories_plot``.
-
-- ``per_variable_deltas``: every variable's relative Δ ± SE (the Δ and its SE over the subtracted
-  variant's MAE), Ext 1+2 − base beside Ext 2 − base, in one order (Ext 1+2 − base's). Filled: the
-  Δ ± SE clears 0. Labels carry † (MAE not to trust) and ‡ (few held-out values).
-- ``per_variable_autocorrelation``: Ext 2 − base's relative Δ ± SE against each variable's hourly
-  autocorrelation, for the variables that have one, with §4.2's named variables in bold.
+``per_variable_deltas``: every variable's relative Δ ± SE, Ext 1+2 − base beside Ext 2 − base, filled where
+Δ ± SE clears 0. ``per_variable_autocorrelation``: Ext 2 − base's relative Δ against each variable's hourly
+autocorrelation.
 """
 
 import argparse
@@ -96,7 +91,7 @@ def autocorrelation(record):
     return fig
 
 def main(argv=None):
-    """The command line: M9-2's figures."""
+    """The command line: the per-variable figures."""
     parser = argparse.ArgumentParser(description="M9-2's figures.")
     parser.add_argument("--data", type=Path, default=OUT / "per_variable.json")
     parser.add_argument("--out", type=Path, default=OUT)

@@ -1,39 +1,21 @@
-"""The headline table (M7-2): each variant's mean ± SE, and each paired Δ ± SE with its 95% CI and verdict.
+"""The headline table: each variant's mean ± SE, and each paired Δ ± SE with its 95% CI and verdict.
 
     uv run python -m diffusion.headline                   # writes results/headline.json and results/headline.md
     uv run python -m diffusion.headline --skip-post-hoc   # without outputs/sweep: no post-hoc read
 
-Reads the sweep's results store (``results/sweep.json``, ``diffusion.results``), its run manifest
-(``results/sweep_manifest.json``, ``diffusion.manifest``) for the extensions' gates, and the baselines'
-records (``results/baselines.json``, ``results/learned_baseline.json``). Cited numbers are in ``CITED``.
-Everything is test MAE at the frozen holdouts, in standardized units (PROJECT_PLAN §3.2).
+Reads the sweep's results store (``results/sweep.json``), its run manifest for the extensions' gates, and
+the baselines' records. Test MAE in standardized units throughout (PROJECT_PLAN §3.3, §3.5):
 
-The rules (PROJECT_PLAN §3.3, §3.5):
+- A contrast is a weighted sum of variants' scores, seed by seed, inside one regime, so its SE is the
+  sample SD of the per-seed values over √n.
+- The verdict is the ±1 SE bar: SE-separated (a gain or a harm) or "no significant effect". With no true
+  effect a contrast clears it 37% of the time at 5 seeds (``NULL_SEPARATION``), and nothing corrects for
+  the number of contrasts.
+- The 95% CI, Δ ± t·SE, is reported beside each and changes no verdict.
 
-- **Paired.** A contrast is a weighted sum of variants' scores taken seed by seed, inside one regime
-  (``Ext 2 − base`` is ``{ext2: +1, base: −1}``), so its SE is the sample SD of the per-seed values over
-  √n, not a combination of two means' SEs. Every variant in it must have run at the same seeds; no
-  contrast mixes the random and block-aware regimes.
-- **Verdict: the ±1 SE error bar** (the plan's "SE-separated"; settled at M7-2). A contrast whose
-  Δ ± SE crosses 0 is "no significant effect"; one whose bar clears 0 is SE-separated, as a gain
-  (lower MAE) or a harm. With 4 degrees of freedom, a contrast with no true effect clears its bar
-  37% of the time (``NULL_SEPARATION``), and nothing here corrects for the number of contrasts.
-- **95% CI** beside each, Δ ± t·SE with t the 97.5% point of Student's t at n − 1 degrees of freedom
-  (2.776 at 5 seeds, 4.303 at 3). Each verdict says whether the CI excludes 0 and, unless it does,
-  the largest gain it allows. The CI changes no verdict.
-- **Gates** beside each extension's Δ vs. base, from the manifest's final ``model.pt`` gates: mean
-  |gate| ± SE over seeds, with each seed's signed value. The sign means nothing, and no threshold
-  reads a gate as used or ignored.
-- **M8-4's trigger** is Ext 1's block contrast (block-aware regime, block holdout): M8-4 runs only
-  if it is SE-separated (§4.1).
-
-The **post-hoc read** (``post_hoc``; chosen on Nov 25 after the results were seen, so it changes no
-verdict) repeats every contrast, pooled and per variable, without the 12 test patients whose record
-holds a known bad value (``data.physionet.known_bad_values``; README, Dataset), as ``results/gate.json``
-does for the gate; ``results/headline.md`` shows each beside its Δ. From M8 on the same cut
-(``bad_value_patients``) is planned before the results (PROJECT_PLAN §3.5). It needs each run's saved median (``median_test_<holdout>_0.1.npy``) in the sweep's folder
-(``--sweep-dir``, default ``outputs/sweep``, copied from Drive) and the dataset, and refuses a median
-whose MAE is not exactly the store's, which would be another scoring's.
+The post-hoc read repeats every contrast without the 12 test patients whose record holds a known bad
+value. It was chosen after the results were seen, so it changes no verdict, and it needs each run's saved
+median in the sweep's folder (``--sweep-dir``).
 """
 
 import argparse
@@ -49,15 +31,14 @@ from diffusion.run import CONFIG_PATH, DATASET_PATH, OUTPUTS, VARIANTS
 from diffusion.score import holdout_masker
 from eval import masked_mae, per_variable_mae
 
-# The 97.5% point of Student's t by degrees of freedom: a 95% CI is Δ ± t·SE (PROJECT_PLAN §3.5)
+# The 97.5% point of Student's t by degrees of freedom: a 95% CI is Δ ± t·SE
 T975 = {1: 12.706205, 2: 4.302653, 3: 3.182446, 4: 2.776445, 5: 2.570582, 6: 2.446912, 7: 2.364624,
         8: 2.306004, 9: 2.262157}
 # P(|Δ| > SE) for a contrast with no true effect at 5 seeds: P(|T| > 1), T Student's t with 4 df
 NULL_SEPARATION = 0.374
 
-# Cited, not run by us: random holdout, test MAE (mean, SE) by fraction. Tashiro et al. 2021, Table 3,
-# report "the mean and the standard error for five trials", each testing a different fifth of the
-# patients (their Appendix E.2.1). The independent reimplementation's numbers are PROJECT_PLAN §6's.
+# Cited, not run by us: random holdout, test MAE (mean, SE) by fraction, from Tashiro et al. 2021, Table 3
+# (five trials, each testing a different fifth of the patients), and the reimplementation in PROJECT_PLAN §6.
 CITED = {
     "brits_cited": {"label": "BRITS", "source": "Tashiro 2021, Table 3",
                     "mae": {"0.1": (0.284, 0.001), "0.5": (0.368, 0.002), "0.9": (0.517, 0.002)}},
@@ -76,8 +57,7 @@ def difference(a, b):
 INTERACTION = {"ext1+2": 1, "ext1": -1, "ext2": -1, "base": 1}     # (Ext 1+2 − Ext 2) − (Ext 1 − base)
 NAMES = {"base": "base", "ext1": "Ext 1", "ext2": "Ext 2", "ext1+2": "Ext 1+2"}
 
-# Every contrast reported: (group, regime, holdout, weights, variable). ``variable`` None is the pooled
-# MAE; a name is that variable's MAE (Ext 2's primary regime, PROJECT_PLAN §4.2).
+# Every contrast reported: (group, regime, holdout, weights, variable); variable None is the pooled MAE.
 CONTRASTS = (
     ("main", "random", "random/0.1", difference("ext1", "base"), None),
     ("main", "random", "random/0.1", difference("ext2", "base"), None),
@@ -168,8 +148,8 @@ def signed(x, digits=4):
 def verdict(delta, weights, group, names=NAMES):
     """The written verdict: SE-separated (±1 SE) or "no significant effect", and what the 95% CI says.
 
-    Unless the CI excludes 0, it also says the largest gain the CI allows (a gain lowers MAE: −low).
-    ``names`` says what each key of ``weights`` is called (M8-1's ablation names values, not variants).
+    Unless the CI excludes 0, it also gives the largest gain the CI allows (a gain lowers MAE: −low).
+    ``names`` says what each key of ``weights`` is called (the ablation names values, not variants).
     """
     mean, se, (low, high) = delta["mean"], delta["se"], delta["ci95"]
     prefix = "Exploratory. " if group == "interaction" else ""
@@ -486,7 +466,7 @@ def without_by_contrast(record):
     return found
 
 def main(argv=None):
-    """The command line: the headline table: mean ± SE and paired Δ ± SE (M7-2)."""
+    """The command line: the headline table, mean ± SE and paired Δ ± SE."""
     parser = argparse.ArgumentParser(description="The headline table: mean ± SE and paired Δ ± SE (M7-2).")
     parser.add_argument("--store", type=Path, default=RESULTS / "sweep.json")
     parser.add_argument("--manifest", type=Path, default=RESULTS / "sweep_manifest.json")

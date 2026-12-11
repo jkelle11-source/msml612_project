@@ -1,28 +1,16 @@
-"""The final results table (M9-1): M7-2's headline table, with each variant's best config from M8-1's ablation
-and each variant's inference time from M8-2.
+"""The final results table: the headline table, each variant's best config from the ablation, and its
+inference time.
 
     uv run python -m diffusion.final_table      # writes results/final.json and results/final.md
 
-Reads ``results/headline.json``, ``results/ablation.json`` and ``results/latency.json`` as written, after
-checking them: the headline record must be the one ``diffusion.headline`` rebuilds from the sweep's results
-store (``results/sweep.json``); each ablation study's sweep value must be the sweep's own runs, with the same
-read without the bad-value patients as the headline's; and the latency record must be complete and timed on
-the sweep's GPU with the scoring protocol's draws and batch. The reads without the bad-value patients are
-taken as recorded: each table checked them against the runs' saved medians, which are not in Git.
+Reads ``results/headline.json``, ``results/ablation.json`` and ``results/latency.json``, after checking
+they come from the sweep's results store, the sweep's own runs and the sweep's GPU.
 
-**Best config** (settled at the M9-1 review; PROJECT_PLAN §3.5). A study's value replaces the sweep's only if
-it is better than the sweep's value with a 95% CI that excludes 0 on every holdout it was scored on. This is
-a stricter bar than the ±1 SE verdict rule, because it picks one value out of several at 3 seeds, where a
-value with no true effect looks better by 1 SE about one time in five. Of the values that pass, the cheapest
-(a study's values cost more as they grow) stays unless a costlier one is better than it by the same bar,
-paired over the same seeds. A variant no study trained keeps the sweep's config. Two settings that each beat
-the sweep's alone were never trained together, so they are refused rather than combined. The rule reads every
-contrast over all test patients; the read without the bad-value patients is reported beside each (§3.5).
-
-The paired table stays at the sweep's config (d_model 64, T 50, 2 encoder layers), the only config all four
-variants were trained at, so every Δ and verdict is M7-2's. A best config that differs from it is a row of
-its own, from the ablation's runs (seeds 42–44), paired only with its variant at the sweep's config on the
-same seeds. Its read without the bad-value patients was planned (§3.5); the sweep's contrasts' is post-hoc.
+Best config (PROJECT_PLAN §3.5): a study's value replaces the sweep's only if it is better with a 95% CI
+that excludes 0 on every holdout scored, a stricter bar than ±1 SE because it picks one value out of
+several at 3 seeds. Of the values that pass, the cheapest stays unless a costlier one beats it by the same
+bar. Two settings that each pass alone were never trained together, so they are refused. The paired table
+stays at the sweep's config, the only one all four variants trained at; a best config is a row of its own.
 """
 
 import argparse
@@ -87,9 +75,7 @@ def versus(study, value, against, holdout, value_row, against_row):
     """``value − against`` on one holdout, paired over the seeds both were run at, over all test patients and
     without the bad-value patients: each a difference of the two values' contrasts against the sweep's."""
     def difference(key):
-        """The paired Δ of ``key`` between the two rows, seed by seed; refused if they ran at different
-        seeds.
-        """
+        """The paired Δ of ``key`` between the two rows, seed by seed; refused at different seeds."""
         a, b = value_row[key]["per_seed"], against_row[key]["per_seed"]
         if set(a) != set(b):
             raise ValueError(f"{study} {value} and {against} were run at different seeds")
@@ -151,9 +137,9 @@ def best_config(ablation, regime, variant):
     return best
 
 def inference(latency, record, protocol):
-    """Each variant's inference time at the sweep's config and each best config's (M8-2's ``results/latency.json``),
-    refused unless the record is complete and was timed as the runs were scored: on the sweep's GPU, with TF32 as
-    the protocol sets it, and with the scoring protocol's draws and batch."""
+    """Each variant's inference time at the sweep's config and each best config's (``results/latency.json``),
+    refused unless the record is complete and was timed as the runs were scored (GPU, TF32, draws, batch).
+    """
     machine, timing = latency["machine"], latency["protocol"]
     problems = []
     if not latency.get("complete"):
@@ -460,9 +446,7 @@ def markdown(record):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
-    """The command line: the final results table: the headline table with each variant's best config
-    from the ablation and its inference time (M9-1).
-    """
+    """The command line: the final results table."""
     parser = argparse.ArgumentParser(description="The final results table: the headline table with each variant's "
                                                  "best config from the ablation and its inference time (M9-1).")
     parser.add_argument("--out", type=Path, default=RESULTS / "final.json")

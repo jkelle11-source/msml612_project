@@ -1,26 +1,13 @@
-"""The GPU timing test (M6-2): how long training and scoring take on this GPU, and the sweep's hours.
+"""The GPU timing test: how long training and scoring take on this GPU, and the sweep's hours.
 
     uv run python -m diffusion.timing            # writes results/timing/<GPU>.json, e.g. tesla_t4.json
     uv run python -m diffusion.timing --tf32     # with TF32 on, for an L4 or A100: <GPU>_tf32.json
 
-Run on each GPU everyone who runs a paired run can get (T4, L4 and A100 on Colab Pro), before the
-dry run: PROJECT_PLAN §3.3 picks the one that finishes the Week-7 sweep soonest (README, Environment).
-
-For base and Ext 1+2 it trains ``TIMED_EPOCHS`` (2) epochs at seed 42 through ``diffusion.run``, as
-a sweep run trains (deterministic kernels, pairing hashes, validation), with wandb off, into
-``outputs/timing/<variant>``. From each run's ``curve.json`` it takes the second epoch's seconds
-(the first also builds the model) and that epoch's validation pass (the last epoch is always
-validated). It then times the first ``TIMED_BATCHES`` (2) batches of a frozen test-split scoring
-pass on the trained weights (``EvalSampler.batches`` with the protocol's draws and batch size, on
-the random holdout); the second is the clean one, as the first also warms the GPU up. Nothing is
-scored: no scores file is written and nothing goes to wandb.
-
-The estimates cost each run at its variant's rate, for the cells the config's ``sweep`` block
-names (``diffusion.sweep``'s). Ext 2's encoder (1,121 weights) adds about
-nothing to base, and Ext 1's encoder is most of what Ext 1+2 adds, so base stands for ext2 and
-Ext 1+2 for ext1 and ext1blind (a slight overestimate). The record, ``results/timing/<GPU>[_tf32].json``,
-holds the GPU's exact name (what ``protocol.paired_gpu`` must say), the TF32 setting, the timings,
-and the estimated hours of the Week-7 sweep and of M6-2's dry run, with the counts they assume.
+Run on each candidate GPU to pick the one that finishes the sweep soonest (PROJECT_PLAN §3.3). Trains base
+and Ext 1+2 for ``TIMED_EPOCHS`` epochs as a sweep run trains and times the second epoch and its validation,
+then times the first ``TIMED_BATCHES`` batches of a frozen test scoring pass, keeping the second of each (the
+first warms up). The record holds the GPU's exact name (what ``protocol.paired_gpu`` must say), the TF32
+setting, the timings, and the estimated hours of the sweep and the dry run.
 """
 
 import argparse
@@ -47,9 +34,10 @@ TIMED = ("base", "ext1+2")                # the sweep's cheapest and dearest var
 TIMED_EPOCHS = 2                          # the second is the clean one
 TIMED_BATCHES = 2                         # the second is the clean one
 SEED = 42
-# Whose timings each variant's runs are costed at (see the module docstring).
+# Whose timings each variant is costed at: Ext 2's encoder adds almost nothing to base, and Ext 1's
+# is most of what Ext 1+2 adds.
 COST_OF = {"base": "base", "ext1": "ext1+2", "ext2": "base", "ext1+2": "ext1+2", "ext1blind": "ext1+2"}
-DRY_RUN = {"epochs": 20, "seeds": 2}      # M6-2's dry run: every cell at 20 epochs and 2 seeds, scored as the sweep is
+DRY_RUN = {"epochs": 20, "seeds": 2}      # the dry run: every cell at 20 epochs and 2 seeds, scored as the sweep is
 
 def n_validations(epochs, every):
     """How many validation passes a run of ``epochs`` makes: every ``every`` epochs, and the last."""
@@ -138,7 +126,7 @@ def record_name(record):
     return f"{name}_tf32" if record["tf32"] else name
 
 def main(argv=None):
-    """The command line: time training and scoring on this GPU, for M6-2's pick of the paired GPU."""
+    """The command line: time training and scoring on this GPU."""
     parser = argparse.ArgumentParser(description="Time training and scoring on this GPU, for M6-2's pick of the paired GPU.")
     parser.add_argument("--tf32", action="store_true", help="time with TF32 on (an L4 or A100; the T4 has none)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

@@ -1,37 +1,17 @@
-"""Studentized, patient-level split-conformal intervals around Ext 1+2's posterior (M9-3).
+"""Studentized, patient-level split-conformal intervals around Ext 1+2's posterior (PROJECT_PLAN §4.3).
 
     uv run python -m diffusion.conformal outputs/sweep/ext1+2_random_seed4{2,3,4,5,6} \\
         outputs/ablation/d_model_128/ext1+2_random_seed4{2,3,4}
 
-PROJECT_PLAN §4.3, with the choices settled in M9-3 (Dec 8):
+Each run's K = 50 posterior draws (``diffusion.posterior``) give every held-out value a mean mu and a
+spread sigma, and the score is s = |x - mu| / (sigma + eps). A patient's score is the ceil(0.9 m)-th
+smallest of its m scores, so a covered patient has at least 90% of its held-out values inside
+mu +/- qhat (sigma + eps). The scored test patients are split 400 to calibrate and the rest to cover,
+1,000 times from ``SPLIT_SEED``, each holdout on its own targets. The report gives patient coverage (the
+guarantee), position coverage, and mean width against 2 x the RMSE of mu, also without the bad-value
+patients; coverage by missingness quartile; and the plain score |x - mu| as a reference.
 
-- **Draws:** each run's ``posterior_test_<holdout>_0.1.npz`` from ``diffusion.posterior`` (K = 50
-  draws, the frozen sampler): every held-out value's posterior mean mu and spread sigma.
-- **Score:** s = |x - mu| / (sigma + eps), eps = 1e-6, a guard against dividing by 0 only
-  (``eval.conformal``).
-- **Patient level:** one score per patient, the ceil(0.9 m)-th smallest of its m held-out scores, so a
-  covered patient has at least 90% of its held-out values inside mu +/- qhat (sigma + eps). The max
-  over its values (every value inside) is calibrated and reported beside it. The one test patient with
-  no held-out value is dropped: whether a patient has any depends on its mask alone, never on a value.
-- **Split:** the scored test patients, 400 calibrating and the rest covered, over 1,000 random
-  splits drawn from ``SPLIT_SEED``, the same splits for every run and holdout. Each holdout is
-  calibrated on its own targets: random and block gaps are not exchangeable with each other.
-- **Report:** patient-level coverage (the guarantee, target >= 90%), the max rule's, position-level
-  coverage (secondary), mean interval width beside 2 x the RMSE of mu (§6's width target; also without
-  the test patients whose record holds a known bad value, §3.5's second read, since a bad value hidden
-  in a block window inflates the block holdout's RMSE several-fold, as seed 42 showed), each as
-  the mean over splits with its 5th-95th percentiles; and patient coverage by missingness quartile.
-  Beside them, a reference: the same recipe and splits with the plain score |x - mu| (sigma left
-  out), whose width at the same guarantee shows what the spread buys (added Dec 8, before the
-  results, after a 32-patient preview).
-  A patient's missingness is the share of its 48 x 35 cells never recorded; the quartile cuts are
-  fixed once on the scored test patients' masks. Each run's first split's qhat is kept as
-  ``reference_split``, one concrete cutoff; M10-1's fan plots calibrate their own, with the plotted
-  patients left out (``diffusion.fan_plot``).
-
-Writes ``results/conformal.json`` (one entry per run and holdout) and ``results/conformal.md``
-(per seed, then mean +/- SE over seeds, for each d_model and holdout). A posterior file is used only
-if it was drawn from the run's ``model.pt``, on the frozen holdout, by the frozen sampler at K = 50.
+Writes ``results/conformal.json`` and ``results/conformal.md``.
 """
 
 import argparse
@@ -55,7 +35,7 @@ LEVEL = 0.9
 N_SPLITS = 1000
 N_CAL = 400
 N_GROUPS = 4
-SPLIT_SEED = 7070           # frozen; distinct from 2012, 8080, 9090, 2021, 612 and the run seeds 42-46
+SPLIT_SEED = 7070           # frozen
 OUT = Path(__file__).resolve().parents[1] / "results" / "conformal"
 METRICS = ("patient_coverage", "patient_coverage_max", "position_coverage", "mean_width", "qhat", "qhat_max")
 
@@ -92,7 +72,8 @@ def summarize(values):
 
 def load_posterior(run_dir, protocol, grid, holdout, fraction):
     """The run's posterior arrays and record, checked against its ``model.pt``, the frozen holdout and the
-    frozen sampler at §4.3's K = 50 draws, so a quick pass with fewer draws is never read as the real one."""
+    frozen sampler at K = 50 draws.
+    """
     run_dir = Path(run_dir)
     name = scores_name("test", holdout, fraction)
     record = json.loads((run_dir / f"posterior_{name}.json").read_text())
@@ -138,8 +119,7 @@ def conformal_run(run_dir, dataset, holdout="random", config_path=CONFIG_PATH, n
     results = [evaluate_split(rule, most, scores, std, target, groups, cal, test, alpha=alpha, eps=eps,
                               n_groups=N_GROUPS) for cal, test in pairs]
 
-    # The reference: the same patient-level recipe and splits with the plain score |x - mu|, sigma left
-    # out (a spread of 1 everywhere, eps 0), so its width is 2 qhat for every value: what sigma buys
+    # The reference: the plain score |x - mu| (a spread of 1, eps 0), on the same splits.
     ones = np.ones(std.shape)
     plain = studentized_scores(values, mean, ones, eps=0)
     plain_rule = patient_scores(plain, target, rule="quantile", level=level)
@@ -163,8 +143,7 @@ def conformal_run(run_dir, dataset, holdout="random", config_path=CONFIG_PATH, n
         "n_targets": int(target[scored].sum()),
         "settings": {"alpha": alpha, "level": level, "eps": eps, "n_splits": n_splits, "split_seed": seed},
         "rmse_of_mean": masked_rmse(mean, values, target),
-        # §6's width target again without the test patients whose record holds a known bad value (§3.5's
-        # second read, settled in M9-3 after seed 42's block RMSE came out at 3.3): the verdict stays on all
+        # Also without the bad-value patients; the verdict stays on all patients.
         "rmse_of_mean_without_bad_value_patients": (masked_rmse(mean, values, clean) if clean.any() else None),
         "n_bad_value_patients": int(bad.sum()),
         "missingness_cuts": [float(c) for c in cuts],
@@ -251,7 +230,7 @@ def report(entries):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
-    """The command line: studentized patient-level split-conformal intervals (M9-3)."""
+    """The command line: studentized patient-level split-conformal intervals."""
     parser = argparse.ArgumentParser(description="Studentized patient-level split-conformal intervals (M9-3).")
     parser.add_argument("run_dirs", type=Path, nargs="+", help="run folders holding diffusion.posterior's files")
     parser.add_argument("--holdouts", nargs="+", choices=HOLDOUTS, default=["random", "block"])
