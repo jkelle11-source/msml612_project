@@ -72,10 +72,9 @@ def train_steps(model, inputs, steps):
         optimizer.zero_grad()
     return model
 
-# --- the variants and how a run is set to one ------------------------------------------------
 
 def test_there_are_exactly_the_four_variants_and_ext1blind():
-    # M6-3's ext1blind (§4.1's control, tests/test_ext1_blind.py), with its toggle written in every variant.
+    # ext1blind (§4.1's control), with its toggle written in every variant
     assert VARIANTS == {
         "base": {"use_mask_embedding": False, "use_time_encoding": False, "mask_embedding_blind": False},
         "ext1": {"use_mask_embedding": True, "use_time_encoding": False, "mask_embedding_blind": False},
@@ -120,7 +119,6 @@ def test_variant_and_a_toggle_flag_together_are_refused(small_dataset, tmp_path,
         launch(tmp_path, small_dataset, CONFIG, "--variant", "base", flag)
     assert not (tmp_path / "run").exists()                          # refused before anything ran
 
-# --- every variant trains and samples on real data, at the gate's width and depth ----------
 
 @needs_raw_data
 @pytest.mark.parametrize("name", NAMES)
@@ -148,11 +146,10 @@ def test_with_both_on_nonzero_gradients_reach_every_weight_of_both_encoders(real
         assert all(g is not None and torch.isfinite(g).all() and g.abs().sum() > 0 for g in grads.values())
     assert model.mask_encoder.gate.item() != 0 and model.time_encoder.gate.item() != 0     # both opened
 
-# --- base is the gate model -------------------------------------------------------------------
 
 # Base at seed 42 on the 40 fake patients, on CPU, at width 16 with 2 layers and 10 diffusion
 # steps: 2 epochs (8 steps), then 2 frozen-noise draws on the 4 val patients. Worked out at the gate
-# runs' commit, 9314475, in a copy of it (M6-1 review), not by this code. 2 layers, not 1: the skip
+# runs' commit, 9314475, in a copy of it, not by this code. 2 layers, not 1: the skip
 # connections are summed and divided by sqrt(layers), which is 1 for one layer.
 GATE_LOSSES = [1.0110571384429932, 1.0674283504486084, 1.108137607574463, 0.9675644040107727,
                1.022009015083313, 1.1213350296020508, 1.0342506170272827, 1.014701247215271]
@@ -163,9 +160,9 @@ GATE_SAMPLE_ABS_SUM = 37548.85115848812     # sum of |draw| over both draws
 GATE_VAL_MAE = 3.235771840353014            # the lower of the 2 draws, on EvalMasker's 112 targets
 
 def test_base_computes_what_it_did_at_the_gate(small_dataset):
-    # To 1e-4: another CPU's float rounding stays far inside it, a change to base does not. The two
-    # tried in the M6-1 review (the skip connections divided by layers, not sqrt(layers); a leaky
-    # ReLU after the input projection) moved the losses by 26% and 1%, which the suite missed.
+    # To 1e-4: another CPU's float rounding stays far inside it, a change to base does not. Dividing the
+    # skip connections by layers, not sqrt(layers), or a leaky ReLU after the input projection moved the
+    # losses by 26% and 1%, which the suite missed before this test.
     config = copy.deepcopy(CONFIG)
     config["diffusion"].update(channels=16, layers=2, num_steps=10)
     config["train"].update(epochs=2, batch_size=8)

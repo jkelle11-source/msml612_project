@@ -13,14 +13,13 @@ from diffusion.conformal import conformal_run, main, missingness_groups, report,
 from eval import BlockEvalMasker, EvalMasker
 from eval.conformal import EPS, conformal_quantile, evaluate_split, patient_scores, studentized_scores
 
-# Patient 31 of the smoke test (M9-3, Lesson 3): 20 held-out scores. The 90% rule takes the
-# ceil(0.9 * 20) = 18th smallest, 0.93; the max is 1.12; at level 0.5 the 10th smallest, 0.60.
+# Patient 31 of a smoke test: 20 held-out scores. The 90% rule takes the ceil(0.9 * 20) = 18th
+# smallest, 0.93; the max is 1.12; at level 0.5 the 10th smallest, 0.60.
 P31 = [0.07, 0.19, 0.27, 0.27, 0.36, 0.36, 0.38, 0.40, 0.59, 0.60,
        0.61, 0.65, 0.67, 0.74, 0.84, 0.88, 0.92, 0.93, 1.04, 1.12]
 SEVEN = [0.3, 1.1, 0.2, 0.9, 0.5, 0.8, 0.4]         # ceil(0.9 * 7) = 7: the 90% rule is the max, 1.1
-HR = [0.005, 0.034, 0.054, 0.066, 0.104, 0.177, 0.236, 0.252, 0.717]     # Lesson 1's 9 residuals
+HR = [0.005, 0.034, 0.054, 0.066, 0.104, 0.177, 0.236, 0.252, 0.717]     # 9 residuals worked by hand
 
-# --- studentized_scores ------------------------------------------------------------------
 
 def test_the_score_is_the_miss_in_spreads():
     s = studentized_scores(np.array([[[1.0, -0.5]]]), np.array([[[0.4, 0.5]]]), np.array([[[0.3, 0.25]]]), eps = 0)
@@ -44,7 +43,6 @@ def test_float64_inputs_keep_their_precision():
     s = studentized_scores(np.array([[[1 + 1e-9]]]), np.array([[[1.0]]]), np.array([[[1e-9]]]), eps = 0)
     assert s[0, 0, 0] == pytest.approx(1.0, rel=1e-6)
 
-# --- patient_scores ----------------------------------------------------------------------
 
 @pytest.fixture
 def three_patients():
@@ -87,7 +85,6 @@ def test_an_unknown_rule_is_refused(three_patients):
     with pytest.raises(ValueError, match="quantile"):
         patient_scores(*three_patients, rule = "mean")
 
-# --- conformal_quantile ------------------------------------------------------------------
 
 def test_lesson_ones_residuals():
     assert conformal_quantile(HR) == pytest.approx(0.717)                      # k = ceil(10 * 0.9) = 9
@@ -108,10 +105,9 @@ def test_nan_is_refused():
     with pytest.raises(ValueError, match="NaN"):
         conformal_quantile([0.1, np.nan, 0.3])
 
-# --- evaluate_split ----------------------------------------------------------------------
 
 def worked_example():
-    """M9-3's hand case: six patients of two held-out values each, cal 0-3, test 4-5, alpha 0.2, eps 0."""
+    """A hand case: six patients of two held-out values each, cal 0-3, test 4-5, alpha 0.2, eps 0."""
     scores = np.array([[[0.5, 1.0]], [[0.2, 2.0]], [[1.5, 0.1]], [[0.8, 0.9]], [[1.2, 0.3]], [[2.5, 0.4]]])
     std = np.array([0.5, 0.5, 0.5, 0.5, 0.5, 0.25])[:, None, None] * np.ones((6, 1, 2))
     rule = np.array([0.5, 0.2, 0.1, 0.8, 0.3, 0.4])      # each patient's smaller score
@@ -159,7 +155,6 @@ def test_coverage_averages_k_over_n_plus_1_on_exchangeable_patients():
         covered.append(out["patient_coverage"])
     assert np.mean(covered) == pytest.approx(0.90, abs=0.01)
 
-# --- the driver --------------------------------------------------------------------------
 
 def test_missingness_quartiles_by_hand():
     mask = np.zeros((6, 2, 5))                    # 10 cells each; recorded 9, 8, 7, 6, 5 and 0
@@ -284,9 +279,8 @@ def test_the_summary_is_the_mean_over_the_seeded_splits(tmp_path, dataset):
     for metric, per_split in plain_got.items():
         assert entry["plain_score"]["summary"][metric]["mean"] == pytest.approx(np.mean(per_split)), metric
     assert entry["plain_score"]["summary"]["mean_width"]["mean"] != pytest.approx(entry["summary"]["mean_width"]["mean"])
-    # the missingness quartiles, for both scores: each patient's share of its cells never recorded (the
-    # whole record, not just what the holdout left visible), cut at the scored patients' quartiles, and
-    # each split's coverage among its test patients in each quartile (NaN when it has none there)
+    # missingness quartiles: each patient's share of cells never recorded (the whole record), cut at the
+    # scored patients' quartiles; each split's coverage per quartile, NaN where it has no test patient
     mask = dataset["mask"][dataset["test_idx"]]
     missing = 1 - mask.sum(axis=(1, 2)) / mask[0].size
     scored = np.flatnonzero(~np.isnan(rule))

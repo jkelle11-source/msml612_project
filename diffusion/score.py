@@ -1,46 +1,17 @@
-"""Score a finished run's final weights with the frozen sampler (M4-1).
+"""Score a finished run's final weights with the frozen sampler: the protocol's number for a run.
 
     uv run python -m diffusion.score outputs/base_random_seed42
 
-This is the protocol's number for a run; validation while training (5 draws) is tracking only.
-The model is rebuilt from the run's saved ``config.yaml`` and given its ``model.pt``, its final
-weights (PROJECT_PLAN §3.1). A run without ``summary.json`` has not finished, so its ``model.pt``
-is an earlier epoch's, and it is refused; so is a ``model.pt`` that is not the final weights its
-``summary.json`` records (``model_sha256``, M6-2; a run from before has none, and is not checked).
-The holdout and the sampler are the frozen protocol's,
-from ``configs/config.yaml``:
+The model is rebuilt from the run's saved ``config.yaml`` with its final ``model.pt``; an unfinished run, or a
+``model.pt`` that is not the final weights its ``summary.json`` records, is refused. The holdout is the random
+10% one (``--fraction`` 0.5 or 0.9 for CSDI's robustness rates), the block holdout (``--holdout block``) or
+the off-grid block holdout (``--holdout offgrid``). The sampler draws 100 times per patient with the frozen
+seed, 16 patients at a time, and the median is scored on the held-out values only.
 
-- the holdout: ``EvalMasker``'s random holdout at 10% (``--fraction 0.5`` or ``0.9`` for CSDI's
-  robustness rates), ``BlockEvalMasker``'s block holdout (``--holdout block``, 10% only), or
-  ``OffGridBlockEvalMasker``'s, the block holdout off its grid (``--holdout offgrid``, 10% only;
-  §4.1's grid check, M6-3, which also reads the block holdout's MAE over the off-grid holdout's
-  hours from a saved scoring, ``span_mae``);
-- the sampler: ``EvalSampler.from_config()``, 100 draws per patient with the frozen
-  ``eval_sampling_seed``, 16 patients at a time.
-
-The median of the draws is scored on the held-out values only, in standardized units, as the
-baselines are (``eval.baselines``). The split is the test split unless ``--split val``. The
-running MAE is printed after every batch, since a pass over the test split takes hours.
-
-Two files are written to the run folder, named for what was scored (e.g. ``test_random_0.1``):
-
-- ``scores_test_random_0.1.json``: MAE, RMSE, per-variable MAE, the target count, the holdout's
-  and sampler's settings, the device and seconds taken, and ``model_sha256``, the hash of the
-  weights scored. ``diffusion.gate`` checks it against ``model.pt``, so retrained weights are
-  never reported with an earlier run's scores.
-- ``median_test_random_0.1.npy``: the median imputation, ``(N, 48, 35)`` float32, in the split's
-  patient order (``dataset["test_idx"]``), for checks that need more than the pooled scores (the
-  gate's PaCO2/PaO2 check, M9-2's per-variable analysis).
-
-The scores are also added to the run's wandb summary (``wandb_run`` in its ``summary.json``) under
-the baselines' keys, e.g. ``random/0.1/test/mae``, so the runs table lines CSDI up with them.
-``--wandb disabled`` skips that, as does ``WANDB_MODE`` set to anything but ``online``. Beside the
-MAE and RMSE go what ``diffusion.results`` needs to collect and check them (M6-2): the GPU they were
-scored on (``random/0.1/test/gpu``), whether the pass ran in TF32 (``.../tf32``, from the frozen
-``protocol.tf32``, which the pass applies), the sampler's and holdout's settings
-(``random/0.1/test/sampler.eval_n_samples``, ``.../holdout_settings.eval_masker_seed``) and the
-per-variable MAE (``.../per_variable_mae.HR``). A paired run's scoring (``score(..., paired=True)``
-or ``--paired``) starts only on ``protocol.paired_gpu``.
+Writes ``scores_<split>_<holdout>_<fraction>.json`` (MAE, RMSE, per-variable MAE, settings, device, seconds
+and the weights' SHA-256) and the median imputation (``median_<split>_<holdout>_<fraction>.npy``) to the run
+folder, and adds the scores to the run's wandb summary for ``diffusion.results``. A paired scoring
+(``--paired``) runs only on ``protocol.paired_gpu``.
 """
 
 import argparse
@@ -72,7 +43,7 @@ def scores_name(split, holdout, fraction):
 def holdout_settings(protocol, holdout):
     """``holdout``'s frozen settings, as its scores and ``results/baselines.json`` record them.
 
-    ``diffusion.results`` checks every scoring it stores against these (M6-2).
+    ``diffusion.results`` checks every scoring it stores against these.
     """
     if holdout == "random":
         return {"eval_masker_seed": protocol["eval_masker_seed"]}
@@ -104,11 +75,11 @@ def score(run_dir, dataset, device, holdout="random", fraction=None, split="test
           config_path=CONFIG_PATH, log=print, paired=False):
     """Score ``run_dir``'s final weights on ``split``'s frozen holdout; writes and returns its scores.
 
-    ``fraction`` defaults to ``protocol.eval_holdout_fraction`` (10%). The holdout and sampler come
-    from ``config_path``'s frozen ``protocol`` block; the model from the run's own saved config.
-    With ``paired`` (a sweep run, M6-2) it refuses any GPU but that block's ``paired_gpu``.
+    ``fraction`` defaults to ``protocol.eval_holdout_fraction`` (10%). The holdout and sampler come from
+    ``config_path``'s frozen ``protocol`` block, the model from the run's own saved config. With ``paired`` it
+    refuses any GPU but that block's ``paired_gpu``.
     """
-    use_deterministic_kernels()                 # before any CUDA work (README, Training)
+    use_deterministic_kernels()                 # before any CUDA work
     protocol = yaml.safe_load(Path(config_path).read_text())["protocol"]
     if paired:
         require_paired_gpu(protocol, device)
@@ -127,7 +98,7 @@ def score(run_dir, dataset, device, holdout="random", fraction=None, split="test
 
     weights = (run_dir / "model.pt").read_bytes()
     model_sha256 = hashlib.sha256(weights).hexdigest()
-    if summary.get("model_sha256", model_sha256) != model_sha256:       # none: a run from before M6-2's review
+    if summary.get("model_sha256", model_sha256) != model_sha256:       # none: an older run, not checked
         raise ValueError(f"{run_dir}'s model.pt is not the final weights its summary.json records (an earlier "
                          "epoch's, kept by Google Drive when a session was lost?): train the run again")
     model = build_model(run_config, device)
@@ -179,15 +150,11 @@ def score(run_dir, dataset, device, holdout="random", fraction=None, split="test
     return scores
 
 def span_mae(run_dir, dataset, holdout, hours, fraction=None, split="test", config_path=CONFIG_PATH):
-    """MAE of ``run_dir``'s ``holdout`` scoring over the targets in ``hours`` alone; no new sampling.
+    """MAE of ``run_dir``'s ``holdout`` scoring over the targets in ``hours`` alone, from its saved median.
 
-    For PROJECT_PLAN §4.1's grid check (M6-3, run in M8-4): the off-grid holdout never hides hours
-    0, 46 and 47, and hour 0 is base's hardest hour, so its Δ is set beside the block holdout's over
-    the same hours, ``OffGridBlockEvalMasker.from_config().hours`` (1-45). Reads the median imputation
-    ``score`` saved beside the run (``median_<split>_<holdout>_<fraction>.npy``), rebuilds the frozen
-    holdout's targets, keeps those in ``hours`` and returns ``{"mae", "n_targets"}``, standardized.
-    Refused if that scoring did not use ``config_path``'s frozen holdout and sampler (a quick
-    scoring's draws are not the protocol's), or if ``model.pt`` is no longer the weights it scored.
+    For PROJECT_PLAN §4.1's grid check: the off-grid holdout never hides hours 0, 46 and 47, so its Δ is set
+    beside the block holdout's over the same hours. Refused if that scoring was not the frozen one, or if
+    ``model.pt`` is no longer the weights it scored.
     """
     run_dir = Path(run_dir)
     protocol = yaml.safe_load(Path(config_path).read_text())["protocol"]
@@ -215,13 +182,9 @@ def span_mae(run_dir, dataset, holdout, hours, fraction=None, split="test", conf
 def attach_to_wandb(scores, mode=None):
     """Add ``scores`` to its run's wandb summary; returns whether it did.
 
-    Keys are the baselines' (``eval.baselines.wandb_summary``): ``<holdout>/<fraction>/<split>/<metric>``
-    for the MAE and RMSE. Beside them, for ``diffusion.results`` (M6-2): ``.../gpu`` (null off CUDA,
-    and for scores from before M6-2, which did not record it), ``.../tf32`` (whether the pass ran in
-    TF32, ``protocol.tf32``; null for scores from before it was recorded), and the sampler's and holdout's
-    settings and the per-variable MAE as ``.../sampler.<key>``, ``.../holdout_settings.<key>`` and
-    ``.../per_variable_mae.<variable>``, written flat as wandb keeps a nested block anyway.
-    Skipped for an untracked run, and unless ``mode`` (default ``WANDB_MODE``, else online) is online.
+    Keys are ``<holdout>/<fraction>/<split>/<metric>``, as the baselines' are, plus the GPU, TF32, the sampler's
+    and holdout's settings and the per-variable MAE as flat keys, for ``diffusion.results``. Skipped for an
+    untracked run, and unless ``mode`` (default ``WANDB_MODE``, else online) is online.
     """
     mode = mode or os.environ.get("WANDB_MODE") or "online"
     if mode != "online" or scores["wandb_run"] is None:
@@ -235,7 +198,7 @@ def attach_to_wandb(scores, mode=None):
     return True
 
 def main(argv=None):
-    """The command line: score a finished run's final weights with the frozen sampler (M4-1)."""
+    """The command line: score a finished run's final weights with the frozen sampler."""
     parser = argparse.ArgumentParser(description="Score a finished run's final weights with the frozen sampler (M4-1).")
     parser.add_argument("run_dir", type=Path, help="the run's output folder, e.g. outputs/base_random_seed42")
     parser.add_argument("--holdout", choices=HOLDOUTS, default="random")

@@ -1,4 +1,4 @@
-"""M8-1's ablation driver: which cells each study trains, from which config, and where."""
+"""The ablation driver: which cells each study trains, from which config, and where."""
 import copy
 import json
 
@@ -24,7 +24,6 @@ def config_path(tmp_path):
     path.write_text(yaml.safe_dump(quick_config()))
     return path
 
-# --- which cells ------------------------------------------------------------------------
 
 def test_each_study_trains_its_two_values_besides_the_sweeps():
     assert {study: trained_values(CONFIG, study) for study in STUDIES} == {
@@ -32,8 +31,8 @@ def test_each_study_trains_its_two_values_besides_the_sweeps():
     assert list(STUDIES["d_model"]["values"]) == CONFIG["model"]["d_model_sweep"]          # §3.6's values
 
 def test_each_value_trains_the_plans_cells_and_scores_the_plans_holdouts():
-    # Ext 1+2, the best variant (§3.5), random-trained, at seeds 42-44; for the encoder's depth also Ext 1,
-    # trained block-aware, its primary regime (§3.1, §4.1), each scored on both holdouts (M8-1).
+    # Ext 1+2, random-trained, at seeds 42-44; for the encoder's depth also Ext 1, trained block-aware,
+    # each scored on both holdouts.
     best = [("random", "ext1+2", seed) for seed in (42, 43, 44)]
     assert SEEDS == (42, 43, 44)
     assert {study: study_cells(CONFIG, study) for study in STUDIES} == {
@@ -74,9 +73,8 @@ def test_the_steps_and_depth_studies_start_from_the_sweeps_shared_weights():
         assert deeper["mask_encoder"] != sweeps["mask_encoder"]
 
 def test_the_steps_study_keeps_upstreams_noise_schedule():
-    # T moves diffusion.num_steps alone: beta stays quad from 1e-4 to 0.5, so a longer chain spends more of its
-    # steps where the data's signal, sqrt(alpha_bar_t), is under 0.05: 8 of 50, 32 of 100, 91 of 200 (README,
-    # The ablation; PROJECT_PLAN §8, Limitations). Counted from the model's own schedule.
+    # T moves num_steps alone (beta stays quad, 1e-4 to 0.5), so a longer chain spends more steps where the
+    # data's signal, sqrt(alpha_bar_t), is under 0.05: 8 of 50, 32 of 100, 91 of 200.
     for steps, near_pure_noise in ((50, 8), (100, 32), (200, 91)):
         config = study_config(CONFIG, "steps", steps)
         assert (config["diffusion"]["schedule"], config["diffusion"]["beta_start"], config["diffusion"]["beta_end"]) == (
@@ -85,7 +83,6 @@ def test_the_steps_study_keeps_upstreams_noise_schedule():
         assert len(model.beta) == steps and model.beta[0] == pytest.approx(1.0e-4) and model.beta[-1] == pytest.approx(0.5)
         assert int((model.alpha ** 0.5 < 0.05).sum()) == near_pure_noise
 
-# --- training them ----------------------------------------------------------------------
 
 class FakeRun:
     """What ``diffusion.run`` uses of a wandb run, so a test can see what each run was started with."""
@@ -151,7 +148,7 @@ def test_the_command_line_narrows_the_seeds_and_runs_unpaired_only_when_asked(sm
     monkeypatch.setattr("diffusion.ablation.ablate", lambda *args, **kwargs: calls.append(kwargs))
     common = ["--study", "d_model", "--tag", "repro", "--out", str(tmp_path / "repro"), "--device", "cpu",
               "--dataset", str(tmp_path / "data.npz"), "--wandb", "disabled"]
-    main([*common, "--seeds", "42", "--unpaired"])                   # M10-1 review: one cell, off the paired GPU
+    main([*common, "--seeds", "42", "--unpaired"])                   # one cell, off the paired GPU
     main([*common, "--seeds", "44", "42"])
     assert [(kwargs["seeds"], kwargs["paired"]) for kwargs in calls] == [((42,), False), ((44, 42), True)]
     with pytest.raises(SystemExit):                                 # not one of the study's seeds: no cell of it

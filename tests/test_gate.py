@@ -48,14 +48,12 @@ def with_threshold(tmp_path, threshold):
     path.write_text(yaml.safe_dump(config))
     return path
 
-# --- mean ± SE --------------------------------------------------------------------------
 
 def test_mean_and_se_by_hand():
     # mean 0.24; deviations -0.01, 0, 0.01, so the sample sd is sqrt(0.0002 / 2) = 0.01 and SE 0.01 / sqrt(3)
     assert mean_se([0.23, 0.24, 0.25]) == {"mean": 0.24, "se": 0.005774}
     assert mean_se([0.3]) == {"mean": 0.3, "se": None}
 
-# --- the status -------------------------------------------------------------------------
 
 def test_three_seeds_at_most_the_threshold_pass(small_dataset, tmp_path):
     runs = [scored_run(tmp_path, small_dataset, seed, miss) for seed, miss in ((42, 0.20), (43, 0.22), (44, 0.24))]
@@ -87,7 +85,6 @@ def test_the_record_carries_what_the_report_needs(small_dataset, tmp_path):
     assert (row["train_seconds"], row["val_seconds"], row["score_seconds"]) == (61.5, 300.0, 12000.0)
     assert record["config_departures"] == {}            # validate-every 25 is tracking only
 
-# --- refused runs -----------------------------------------------------------------------
 
 @pytest.mark.parametrize("overrides", [
     {"variant": "ext1"},
@@ -132,7 +129,6 @@ def test_departures_skip_the_tracking_only_blocks_and_see_added_keys():
     config["diffusion"]["num_steps"] = 100
     assert departures(config, reference) == {"diffusion.num_steps": [100, 50], "model.ema": [0.999, None]}
 
-# --- the PaCO2/PaO2 check ---------------------------------------------------------------
 
 def two_patients():
     """Two patients in raw units (mean 0, std 1, so raw = standardized), worked by hand.
@@ -205,7 +201,6 @@ def test_a_feature_with_nothing_held_out_is_reported_empty():
     target[..., FEATURES.index("PaO2")] = 0
     assert bad_value_check(dataset, np.arange(2), median, cond, target)["PaO2"] == {"n_targets": 0}
 
-# --- the recorded gate ------------------------------------------------------------------
 
 @pytest.mark.skipif(not GATE_PATH.exists(), reason="results/gate.json not written yet")
 def test_the_recorded_gate_is_scored_on_the_frozen_protocol_and_adds_up():
@@ -222,7 +217,6 @@ def test_the_recorded_gate_is_scored_on_the_frozen_protocol_and_adds_up():
     assert record["status"] == ("PASS" if np.mean(maes) <= protocol["gate_mae_at_10pct"] else "FAIL")
     assert record["config_departures"] == {}
 
-# --- the command line -------------------------------------------------------------------
 
 def test_the_command_line_writes_the_record(small_dataset, tmp_path, capsys):
     runs = [scored_run(tmp_path, small_dataset, seed, 0.2) for seed in (42, 43, 44)]

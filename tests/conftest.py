@@ -1,9 +1,7 @@
 import os
 from pathlib import Path
 
-# No test ever reaches wandb's servers (M3-2): run() and the command line follow WANDB_MODE
-# unless given a mode, so runs started without one are no-ops. A test that needs real wandb
-# passes mode="offline" itself, which wins over this.
+# No test reaches wandb's servers; a test that needs wandb passes mode="offline" itself.
 os.environ["WANDB_MODE"] = "disabled"
 
 import numpy as np
@@ -17,7 +15,7 @@ RAW_DIR = ROOT / "data" / "raw" / "set-a"
 CONFIG = yaml.safe_load((ROOT / "configs" / "config.yaml").read_text())
 
 def csdi_config(target_strategy="external", num_steps=50):
-    """Upstream config/base.yaml at the pinned commit; "external" is our added strategy (M2-1)."""
+    """Upstream config/base.yaml at the pinned commit; "external" is our added strategy."""
     return {
         "diffusion": {
             "layers": 4,

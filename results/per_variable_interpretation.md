@@ -1,17 +1,17 @@
-# Per-variable analysis: interpretation (M9-2)
+# Per-variable analysis: interpretation
 
-For the final report and slides (M10-2). The numbers are in [`per_variable.md`](per_variable.md), generated
+The numbers are in [`per_variable.md`](per_variable.md), generated
 by `diffusion.per_variable` from the sweep's results store; the figures are
 [`per_variable_deltas.png`](per_variable_deltas.png) and
 [`per_variable_autocorrelation.png`](per_variable_autocorrelation.png). Everything is test MAE at 10% on the
 random holdout, random regime, paired over seeds 42–46, in standardized units unless said otherwise.
 "Separated" means Δ ± SE clears 0, the project's verdict rule (PROJECT_PLAN §3.3). The best variant is
-Ext 1+2, the lowest mean test MAE but **not separated from base** (Δ −0.0011 ± 0.0013), so every
+Ext 1+2, the lowest mean test MAE but not separated from base (Δ −0.0011 ± 0.0013), so every
 per-variable gain below is a description of where a non-significant pooled difference sits, not a claim.
 
-**Caution.** pH, Temp, PaCO2 and PaO2 (marked †) have per-variable MAEs that can't be trusted: known bad
+Caution: pH, Temp, PaCO2 and PaO2 (marked †) have per-variable MAEs that can't be trusted: known bad
 values in the raw data widen pH's and Temp's scaling, and a visible bad pH can be carried into held-out
-values (README, Dataset). They are flagged in every list and left out of the hypothesis test.
+values ([Dataset](../README.md#dataset)). They are flagged in every list and left out of the hypothesis test.
 
 ## 1. Most variables don't move, and those that do are about what chance gives
 
@@ -46,7 +46,7 @@ apart from pH†'s, which goes from −0.0020 ± 0.0686 to +0.0004 ± 0.0012.
 **Bold**: Δ ± SE clears 0 (SE-separated); the other five are "no significant effect". ‡ fewer than 30
 held-out values.
 
-Both lists are dominated by **sparsely charted labs with few held-out values**. Their MAE rests on a few
+Both lists are dominated by sparsely charted labs with few held-out values. Their MAE rests on a few
 dozen values, so it swings most from seed to seed (AST's SE is twice its Δ) and the extremes of any
 ranking land there. Relative Δ was chosen so that variables with large standardized MAEs would not top
 the list just for being hard to impute, but no ranking removes this. Among the labs, the gains with many
@@ -63,30 +63,30 @@ The plan's hypothesis (§4.2): Ext 2 encodes how long ago each variable was last
 should concentrate on variables whose recent value predicts the next, high-autocorrelation vitals such as
 HR and SysABP (standing in for SpO2). The evidence goes against it:
 
-- **The named variables.** Ext 2 − base is +0.3% ± 0.2% on HR (separated, a harm; M7-2's headline
+- The named variables. Ext 2 − base is +0.3% ± 0.2% on HR (separated, a harm; the headline
   test, +0.0008 ± 0.0005) and +0.1% ± 0.3% on SysABP (no effect).
-- **Across variables.** Autocorrelation was measured as the correlation of values one hour apart in the
+- Across variables. Autocorrelation was measured as the correlation of values one hour apart in the
   training split (HR 0.89, SysABP 0.71, GCS 0.93), for the 11 trusted variables charted often enough
-  to measure it. Spearman's ρ between it and Ext 2's relative Δ is **+0.22 (p = 0.52)**: in the wrong
+  to measure it. Spearman's ρ between it and Ext 2's relative Δ is +0.22 (p = 0.52): in the wrong
   direction, since the hypothesis predicts a negative ρ, and indistinguishable from none. The two most
   autocorrelated trusted variables, GCS (+2.1%) and HR (+0.3%), are two of Ext 2's separated harms. With Ext 1
   present (Ext 1+2 − Ext 1), ρ = +0.06 (p = 0.86). That autocorrelation also counts differences between
   patients (a patient whose HR sits high all stay gives high pairs). Removing each patient's own mean first
   lowers it (HR 0.67, SysABP 0.41, GCS 0.73) but leaves the answer the same: ρ = +0.22 (p = 0.52), and
   −0.05 (p = 0.90) with Ext 1 present.
-- **Across all 35.** Ext 2 − base separates for 2 variables as gains and 10 as harms. Of its pooled
+- Across all 35. Ext 2 − base separates for 2 variables as gains and 10 as harms. Of its pooled
   harm, +0.0031, pH† alone contributes +0.0026 (84%), and all of pH†'s Δ comes from two held-out
   entries, each in a record that shows the model an impossible pH (from the sweep's saved medians):
   record 140525's 7.33 at hour 25, three hours after a visible 735 and six after a 734 (+0.0857 of
   the +0.1526), and record 141680's 7.46 at hour 38 (+0.0660), whose only bad pH is a 187 at hour 8
-  (that hour's PaO2, recorded in pH's place; README, Dataset), 30 hours earlier, with eight normal pH
+  (that hour's PaO2, recorded in pH's place; see [Dataset](../README.md#dataset)), 30 hours earlier, with eight normal pH
   readings charted in between. Ext 2 misses both far more than base at seeds 42, 44 and 45 (at seed 42
   by 192 and 126 standardized units, against base's 87 and 40). So the second is carried along pH
   across 30 hours, not from the hour before. These are the same two entries the gate check found
-  (README, The reproduction gate) and that blow up the ablation's T = 100 and T = 200 reads (README,
-  The ablation, "Caveat: the T table"). Without the 12 test patients whose record holds a bad value
+  ([The reproduction gate](../Docs/training.md#the-reproduction-gate)) and that blow up the ablation's
+  T = 100 and T = 200 reads ([Caveat: the T table](../Docs/results.md#the-ablation)). Without the 12 test patients whose record holds a bad value
   (post-hoc, `per_variable.md`'s last columns), Ext 2's pH Δ falls from +0.1526 ± 0.0797 to
-  +0.0010 ± 0.0021, and its pooled Δ to +0.0005 ± 0.0008 (M7-2). Every other variable's Δ moves by at
+  +0.0010 ± 0.0021, and its pooled Δ to +0.0005 ± 0.0008. Every other variable's Δ moves by at
   most 0.0064 (K, the one record with a K of 22.9 among them, which becomes a small separated gain),
   and the separated count barely changes (3 gains and 9 harms). Ext 2's 2-to-10 split is no more than
   5 seeds' shared noise gives either (seed sign-flip p = 0.125). So Ext 2 is close to neutral outside
@@ -96,16 +96,14 @@ Why it might not help: on the hourly grid the base model already sees the condit
 the time since a variable was last seen follows, and its temporal attention can learn that staleness
 itself. The dense vitals, where the hypothesis expected the gain, are the variables whose last value is
 rarely more than an hour or two old, so the staleness Ext 2 adds carries least there. Ext 2's gate
-stayed small (mean |gate| 0.05 against Ext 1's 0.20; M7-2), consistent with training finding little use
+stayed small (mean |gate| 0.05 against Ext 1's 0.20), consistent with training finding little use
 for its encoding. That is an explanation, not something this analysis tests.
 
-## For the slides
+## In short
 
-- One line: **"Per variable, the best model is a hair better than base on 21 of 35 variables, and its
-  95% CI excludes 0 on four (PaO2†, SysABP, NISysABP, Creatinine), about twice the two that 35
-  uncorrected comparisons give by chance; Ext 2's time encoding does not help where we expected it to
-  (high-autocorrelation vitals: ρ = +0.22, p = 0.52), and its pooled harm is mostly pH, a variable whose
-  MAE we can't trust."**
-- Figure: `per_variable_deltas.png` (every variable, Ext 1+2 − base beside Ext 2 − base).
-- Say that the top and bottom improvers are mostly sparse labs with few held-out values, the noisiest
-  MAEs, before reading anything into them.
+Per variable, the best model is a hair better than base on 21 of 35 variables, and its 95% CI excludes 0
+on four (PaO2†, SysABP, NISysABP, Creatinine), about twice the two that 35 uncorrected comparisons give by
+chance. Ext 2's time encoding does not help where we expected it to (high-autocorrelation vitals:
+ρ = +0.22, p = 0.52), and its pooled harm is mostly pH, a variable whose MAE we can't trust. The top and
+bottom improvers are mostly sparse labs with few held-out values, the noisiest MAEs, so read nothing
+into them alone (figure: `per_variable_deltas.png`).

@@ -1,182 +1,95 @@
-# =============================================================================
-# Frozen project configuration — Missingness-Aware Diffusion Imputation (CSDI)
-# =============================================================================
-# These are the "decisions locked in" constants from PROJECT_PLAN.md §0 and the
-# frozen experimental protocol (§3). Values here pin every model-vs-model
-# comparison for the entire project. Treat changes as protocol changes, not
-# config tweaks, and document any change in the report.
+# Project configuration. The protocol block is frozen: changing any of its values changes every
+# comparison (PROJECT_PLAN §3).
 
 protocol:
-  # -------------------------------------------------------------------------
-  # FROZEN EvalMasker seed (PROJECT_PLAN §3.1, §4.1; M1-4 deliverable).
-  # Seeds the ONE EvalMasker that holds out a fixed 10% of observed values as
-  # evaluation targets, byte-identical across every model and every seed for
-  # the whole project. Chosen value ties to the PhysioNet 2012 dataset and is
-  # deliberately distinct from the run seeds (42-46) so eval-holdout RNG can
-  # never be confused with per-run RNG.
-  #
-  # !!! DO NOT CHANGE. Changing it silently invalidates every comparison. !!!
-  # Consumed by eval.EvalMasker (M1-3).
+  # Seed of the random 10% evaluation holdout (eval.EvalMasker). Never change it.
   eval_masker_seed: 2012
 
-  # -------------------------------------------------------------------------
-  # FROZEN BlockEvalMasker seed (PROJECT_PLAN §3.1, §4.1; M2-4).
-  # Seeds the block-missingness holdout, frozen like EvalMasker's: one
-  # generator per patient from (seed, record_id). Each patient loses the same
-  # number of values as under EvalMasker (eval_holdout_fraction; there is no
-  # block fraction of its own), hidden as whole block_window_hours windows
-  # across all 35 features. Distinct from eval_masker_seed (2012),
-  # eval_sampling_seed (2021), split_seed (612) and the run seeds (42-46).
-  #
-  # !!! DO NOT CHANGE. Changing it silently invalidates every block comparison. !!!
-  # Consumed by eval.BlockEvalMasker (M2-4).
+  # Seed of the block holdout (eval.BlockEvalMasker): each patient loses as many values as under
+  # the random holdout, hidden in whole windows across all 35 variables. Never change it.
   block_eval_masker_seed: 8080
 
-  # Length in hours of each hidden window: the 48-hour grid is tiled into
-  # 48 / 3 = 16 fixed slots. Must divide data.n_timesteps.
-  #
-  # !!! DO NOT CHANGE. It decides which values the block holdout scores. !!!
+  # Window length in hours: the 48 hours are tiled into 16 slots. Must divide data.n_timesteps.
   block_window_hours: 3
 
-  # FROZEN off-grid block holdout (PROJECT_PLAN §4.1's grid check; M6-3).
-  # BlockEvalMasker's count and window length, with the windows shifted
-  # offgrid_block_offset_hours later: 15 windows at hours 1-3, 4-6, ..., 43-45,
-  # none on the 16-slot grid (hours 0, 46 and 47 are never hidden). Scoring
-  # only, and only if Ext 1's block contrast separates (M8-4). Its seed is its
-  # own, distinct from every seed above and below and the run seeds (42-46).
-  #
-  # !!! DO NOT CHANGE. They decide which values the off-grid holdout scores. !!!
-  # Consumed by eval.OffGridBlockEvalMasker (M6-3).
+  # The off-grid block holdout (eval.OffGridBlockEvalMasker): the block holdout's windows shifted
+  # by offgrid_block_offset_hours, off the 16-slot grid.
   offgrid_block_eval_masker_seed: 9090
   offgrid_block_offset_hours: 1
 
-  # Fraction of observed values held out as the fixed evaluation target set
-  # (the "10% masked" headline rate). PROJECT_PLAN §3.1, §6.
+  # Fraction of observed values held out for scoring: the headline rate.
   eval_holdout_fraction: 0.10
 
-  # CSDI's two robustness rates (PROJECT_PLAN §6): the same EvalMasker, same
-  # eval_masker_seed, holding out 50% and 90% of observed values instead. Each
-  # is a frozen holdout like the 10% one; the headline stays at 10%.
-  # Consumed by eval.baselines (M2-3).
+  # CSDI's robustness rates, held out with the same seed (the baselines are scored at them).
   robustness_fractions: [0.50, 0.90]
 
-  # Imputations sampled per patient when scoring; the reported guess is their
-  # median (eval.median_imputation, the lower-middle value as in upstream's
-  # torch.median). 100 is upstream's evaluation default (exe_physio.py --nsample),
-  # i.e. part of the published configuration the gate is measured against (§0).
+  # Draws per patient when scoring; the imputation is their median. 100 is upstream's default.
   eval_n_samples: 100
 
-  # FROZEN seed for the sampler's noise during evaluation (PROJECT_PLAN §3.3).
-  # eval.EvalSampler re-seeds its generator with this at the start of every
-  # evaluation pass, so a checkpoint's score depends on its weights alone and
-  # every variant, run seed and epoch is scored with the same noise. Distinct
-  # from eval_masker_seed (2012), split_seed (612), block_eval_masker_seed (8080),
-  # and the run seeds (42-46).
-  #
-  # !!! DO NOT CHANGE once results exist. !!!
+  # Seed of the sampler's noise, reset at the start of every evaluation pass, so a score depends
+  # on the weights alone.
   eval_sampling_seed: 2021
 
-  # Patients per sampler batch during evaluation; 16 is upstream's batch size.
-  # Frozen together with the seed above: the noise a patient receives depends
-  # on its position in the pass, so changing this changes every score slightly.
+  # Patients per sampler batch (upstream's 16). A patient's noise depends on its position in the
+  # pass, so this is frozen with the seed above.
   eval_batch_size: 16
 
-  # Paired 5-seed evaluation — common random numbers across all variants
-  # (PROJECT_PLAN §3.3). Every variant is trained on these same seeds so each
-  # variant-vs-base comparison is a paired difference.
+  # Every variant trains on these seeds, so each comparison with base is paired.
   run_seeds: [42, 43, 44, 45, 46]
 
-  # The one GPU model every paired run trains and is scored on (PROJECT_PLAN
-  # §3.3, M6-2), as torch.cuda.get_device_name() names it, e.g. "Tesla T4". On
-  # another GPU float rounding differs from the first step, so its runs are not
-  # paired. A paired run (run() and score() with paired=True) refuses to start
-  # on any other GPU.
+  # The GPU every paired run trains and is scored on, as torch.cuda.get_device_name() names it.
+  # Float rounding differs between GPU models, so a paired run refuses any other.
   paired_gpu: NVIDIA A100-SXM4-80GB
 
-  # Whether CUDA computes float32 convolutions and matrix multiplies in TF32
-  # (PROJECT_PLAN §3.3, M6-2). An A100, L4 or H100 runs cuDNN convolutions in
-  # TF32 unless told not to (PyTorch's default); this makes the setting explicit
-  # and the same for every run, training (diffusion.train) and scoring
-  # (diffusion.score). Off: float32 throughout, as on the T4, which has no TF32
-  # (nor have MPS and the CPU, where it changes nothing).
+  # TF32 for float32 convolutions and matrix multiplies on CUDA, the same in training and
+  # scoring. It changes nothing on a T4, MPS or the CPU, which have no TF32.
   tf32: true
 
-  # Reproduction gate: base CSDI must reach <= this MAE @10% averaged over >=3
-  # seeds before any extension delta is trusted (PROJECT_PLAN §3.4).
+  # Reproduction gate: base CSDI's mean test MAE @10% over at least gate_min_seeds seeds must be
+  # at most gate_mae_at_10pct before any extension result counts.
   gate_mae_at_10pct: 0.24
   gate_min_seeds: 3
 
-# -----------------------------------------------------------------------------
-# Data grid (PhysioNet/CinC 2012 Set A). PROJECT_PLAN §1, M1-1.
-# -----------------------------------------------------------------------------
 data:
-  n_timesteps: 48          # T: hourly grid over 48 hours
-  n_features: 35           # D: vitals/labs, CSDI's 35 (37 time series minus MechVent, Weight)
-  # Per-variable z-scoring uses TRAIN-SPLIT statistics only, applied to
-  # val/test; MAE/RMSE reported in standardized units (PROJECT_PLAN §3.2).
+  n_timesteps: 48          # hourly grid over 48 hours
+  n_features: 35           # CSDI's 35 variables (37 time series minus MechVent and Weight)
+  # z-scores from training-split statistics; MAE and RMSE are in these units.
   normalization: zscore_train_only
 
-  # Seed for the fixed 70/10/20 patient-level train/val/test split (M1-1).
-  # Deliberately distinct from eval_masker_seed (2012), block_eval_masker_seed
-  # (8080) and the run seeds (42-46) so the kinds of randomness can never be
-  # confused. It decides which patients are scored, so treat it as frozen once
-  # results exist. Consumed by data.physionet.build_dataset.
+  # Seed of the 70/10/20 patient split.
   split_seed: 612
 
-# -----------------------------------------------------------------------------
-# Model / architecture invariants (PROJECT_PLAN §3.6).
-# -----------------------------------------------------------------------------
 model:
-  # Fixed across the d_model in {64,128,256} sweep so head_dim stays an integer
-  # (8/16/32). 8 is upstream CSDI's value, so the gate run matches the published
-  # configuration. State the rule so the ablation does not silently break.
-  # This is the ONLY place the head count is set: models.build_model copies it
-  # into upstream's diffusion.nheads, which is deliberately absent below.
+  # Upstream's head count, kept for every d_model so the head size stays a whole number.
+  # models.build_model copies it into upstream's diffusion.nheads.
   n_heads: 8
-  d_model_sweep: [64, 128, 256]   # values of diffusion.channels (§3.6)
+  d_model_sweep: [64, 128, 256]   # the ablation's values of diffusion.channels
 
-  # Upstream's side information (config/base.yaml at the pinned commit): time
-  # embedding size, feature embedding size, conditional model. Upstream's
-  # target_strategy is not set here: models.build_model always uses "external"
-  # (conditioning masks from eval.TrainMasker, M2-1), because upstream's
-  # "random" draws from the global RNGs and would break seed pairing (§3.3).
+  # Upstream's side information. target_strategy is left out: models.build_model always takes the
+  # conditioning mask from eval.TrainMasker, since upstream's "random" strategy draws from the
+  # global RNG and would break seed pairing.
   timeemb: 128
   featureemb: 16
   is_unconditional: 0
 
-  # Extension toggles (default off = reproduced base CSDI). PROJECT_PLAN §4.
-  # Read once, by models.build_model, which builds the extension modules into
-  # the model; the training loop never sees them (README, input-hook contract).
-  use_mask_embedding: false   # Extension 1 (--use_mask_embedding)
-  use_time_encoding: false    # Extension 2 (--use_time_encoding)
-  # Ext 1-blind (PROJECT_PLAN §4.1's control; M6-3): Ext 1's encoder given an
-  # all-ones mask in place of the conditioning mask, so it keeps every weight
-  # and loses only the mask information. Only with use_mask_embedding.
+  # The extensions, off by default (base CSDI).
+  use_mask_embedding: false   # Ext 1 (--use_mask_embedding)
+  use_time_encoding: false    # Ext 2 (--use_time_encoding)
+  # Ext 1-blind: Ext 1's encoder given an all-ones mask, a control that keeps the weights and
+  # drops the mask information.
   mask_embedding_blind: false # (--mask_embedding_blind; the variant ext1blind)
-  # Extension 1's encoder depth (M8-1): MissingnessEncoder's layer pairs, one
-  # temporal and one feature transformer layer each. 2 is the class's default,
-  # the depth every run before M8-1 was built with; a config saved before M8-1
-  # has no such key and builds 2. Only with use_mask_embedding. M8-1's
-  # encoder-layers study varies it (1 / 2 / 3, diffusion.ablation).
+  # Layer pairs (one temporal and one feature layer each) in Ext 1's encoder. A config without
+  # this key builds 2.
   mask_encoder_layers: 2
 
-  # Extension 2's Time2Vec size d_k (PROJECT_PLAN §4.2; settled in M5-2): one
-  # linear feature plus d_k - 1 sine features of TSLO δ, projected to
-  # diffusion.channels. 16 gives 15 waves whose starting frequencies span the
-  # 0-48 h range of δ, for about 1.1k weights. Read only when use_time_encoding
-  # is on. Not tuned: no ablation row sweeps it, so one value, fixed here.
+  # Ext 2's Time2Vec size: one linear and 15 sine features of the time since last observation.
   time_encoding_dk: 16
 
-# -----------------------------------------------------------------------------
-# Reused diffusion process and denoiser (PROJECT_PLAN §0, decision 1; M2-1).
-# Upstream's published PhysioNet configuration (config/base.yaml at the pinned
-# commit), the setup behind the paper's 0.217, which the gate is measured
-# against (§3.4). Key names are upstream's so the block passes straight to
-# models.csdi.CSDI_Physio. Departures from these values must be documented.
-# -----------------------------------------------------------------------------
+# Upstream's published PhysioNet setup (config/base.yaml at the pinned commit), under its key names
+# so the block passes straight to models.csdi.CSDI_Physio.
 diffusion:
   layers: 4                     # residual layers in the denoiser
-  channels: 64                  # = d_model; the §3.6 sweep varies it (model.d_model_sweep)
+  channels: 64                  # d_model
   diffusion_embedding_dim: 128
   schedule: quad                # beta_t = linspace(sqrt(beta_start), sqrt(beta_end), T)^2
   beta_start: 0.0001
@@ -184,74 +97,40 @@ diffusion:
   num_steps: 50                 # diffusion steps T
   is_linear: false              # standard attention, not linear attention
 
-# -----------------------------------------------------------------------------
-# Optimisation (M2-1). Defaults are upstream's (config/base.yaml, utils.train);
-# tuning on top of them is allowed but must be documented (M4-1).
-#
-# YAML: write floats with a decimal point. PyYAML reads `1e-3` as the STRING
-# "1e-3"; `1.0e-3` is a float.
-# -----------------------------------------------------------------------------
+# Upstream's training defaults. Write floats with a decimal point: PyYAML reads 1e-3 as a string
+# and 1.0e-3 as a float.
 train:
   epochs: 200
   batch_size: 16
   lr: 1.0e-3                    # Adam
   weight_decay: 1.0e-6          # hardcoded in upstream's utils.train
-  # MultiStepLR: lr is multiplied by lr_gamma at max(1, int(fraction * epochs)) for each
-  # fraction, i.e. at epochs 150 and 180 of 200 (upstream's p1, p2). The max(1, ...) is ours:
-  # upstream's int() is 0 for a 1-epoch run, which drops the lr before its first step.
+  # The learning rate drops by lr_gamma at max(1, int(fraction * epochs)) for each fraction:
+  # epochs 150 and 180 of 200. Upstream's int() alone is 0 for a 1-epoch run.
   lr_milestones: [0.75, 0.9]
   lr_gamma: 0.1
-  # Max gradient norm for clip_grad_norm_; null = no clipping, as upstream.
-  # The norm is still computed every step so it can be logged (M3-1).
+  # No clipping, as upstream; the gradient norm is still logged.
   clip_grad_norm: null
-  # Upstream's itr_per_epoch (1.0e+8) never binds on PhysioNet, so it is left out.
-  # Training regime (PROJECT_PLAN §3.1, M6-2), part of every run's name. random:
-  # TrainMasker's random strategy, validation on EvalMasker's holdout (the headline
-  # sweep, all four variants). block-aware: its mix strategy (block slots of
-  # protocol.block_window_hours), validation on BlockEvalMasker's (base and Ext 1).
-  # Test scoring is the same in both. diffusion.train.REGIMES maps each to its
-  # settings; diffusion.run's --regime sets it. A config without it is random.
+  # random: random training masks, validated on the random holdout (all four variants).
+  # block-aware: a mix with block masks, validated on the block holdout (base and Ext 1).
   regime: random
 
-# -----------------------------------------------------------------------------
-# Validation while training (M3-1): diffusion.run scores the val split's
-# targets (10%) every every_n_epochs epochs and on the last epoch, on the
-# holdout train.regime trains for (M6-2): EvalMasker's for random,
-# BlockEvalMasker's for block-aware.
-# TRACKING ONLY, not the frozen protocol: the median of n_samples draws, with the
-# frozen eval_sampling_seed, in batches of batch_size. Reported results use
-# eval.EvalSampler.from_config() (eval_n_samples: 100, eval_batch_size: 16).
-# Fewer draws make the median noisier, which raises MAE slightly, so a tracked
-# MAE below forward fill is a conservative claim. Cost: one draw over the 400
-# val patients is about 130 s on an Apple M-series GPU (MPS), at any batch size.
-# -----------------------------------------------------------------------------
+# Validation while training, for tracking only: the median of n_samples draws on the val split.
+# Reported results use the protocol's settings above.
 validation:
   every_n_epochs: 10
   n_samples: 5
   batch_size: 64
 
-# -----------------------------------------------------------------------------
-# The paired sweep (M6-2; PROJECT_PLAN §3.1, §3.3): the cells diffusion.sweep
-# trains and scores, at every seed in protocol.run_seeds: 20 random-regime runs
-# and 10 block-aware ones. Each regime is paired only within itself. Every
-# run's final weights are scored on test under each holdout listed, at
-# protocol.eval_holdout_fraction. Which runs to launch, not what one trains:
-# left out of every run's saved and wandb config, like tracking, so a variant
-# added here later (M8-4's ext1blind) changes no run already trained.
-# -----------------------------------------------------------------------------
+# The cells diffusion.sweep trains at every seed in protocol.run_seeds: 20 random-regime runs and
+# 10 block-aware ones, each scored on test under each holdout. Left out of a run's saved config, so
+# adding a variant here changes no finished run.
 sweep:
   regimes:
     random: [base, ext1, ext2, ext1+2]
     block-aware: [base, ext1]
   holdouts: [random, block]
 
-# -----------------------------------------------------------------------------
-# Experiment tracking (M3-2). Where runs are logged, not how they train: not
-# part of the protocol or of a run. diffusion.run reads it from this file and
-# leaves it out of a run's saved config and wandb config. The entity is
-# the shared wandb TEAM (not the organization, DATA612-org, which can't hold
-# runs); the project is created by the first run logged to it.
-# -----------------------------------------------------------------------------
+# Where runs are logged; left out of a run's saved config.
 tracking:
   wandb_entity: DATA612
   wandb_project: msml612-csdi

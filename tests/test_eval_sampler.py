@@ -41,7 +41,6 @@ def data():
     cond, target = EvalMasker.from_config()(mask, np.arange(N))
     return values, mask, cond, target
 
-# --- config ---------------------------------------------------------------------------
 
 def test_from_config_reads_the_frozen_protocol():
     from_config = EvalSampler.from_config()
@@ -53,7 +52,6 @@ def test_sampling_seed_is_not_any_other_seed():
     others = [*CONFIG["protocol"]["run_seeds"], CONFIG["protocol"]["eval_masker_seed"], CONFIG["data"]["split_seed"]]
     assert FROZEN_SEED not in others
 
-# --- what comes back ------------------------------------------------------------------
 
 def test_samples_come_back_as_k_n_t_d(data):
     values, mask, cond, _ = data
@@ -93,7 +91,6 @@ def test_torch_tensors_are_accepted_too(data):
     from_tensors = sampler()(model, *(torch.from_numpy(a) for a in (values, mask, cond)))
     assert np.array_equal(from_tensors, sampler()(model, values, mask, cond))
 
-# --- the frozen-noise guarantees --------------------------------------------------------
 
 def test_every_pass_gives_the_same_samples(data):
     values, mask, cond, _ = data
@@ -141,7 +138,6 @@ def test_the_model_is_handed_back_even_if_the_pass_fails(data, monkeypatch):
         sampler()(model, values, mask, cond)
     assert model.training
 
-# --- no leakage -------------------------------------------------------------------------
 
 def test_held_out_values_cannot_reach_the_samples(data):
     values, mask, cond, target = data
@@ -156,7 +152,6 @@ def test_held_out_values_cannot_reach_the_samples(data):
     tampered[cond == 1] += 1.0                                  # ...while what it does see matters
     assert not np.array_equal(sampler()(model, tampered, mask, cond), samples)
 
-# --- the vendored sampler: every draw comes from the generator ---------------------------
 
 def test_sampler_noise_by_hand_from_the_generator(data):
     values, mask, cond, _ = data

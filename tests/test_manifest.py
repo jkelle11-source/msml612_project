@@ -1,4 +1,6 @@
-"""The run manifest (M7-1): an entry's fields worked out by hand, every refusal, and the real sweep if it is here."""
+"""The run manifest: an entry's fields worked out by hand, every refusal, and the real sweep if it is
+here.
+"""
 import copy
 import hashlib
 import json

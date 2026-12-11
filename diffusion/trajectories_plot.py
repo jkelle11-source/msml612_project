@@ -1,18 +1,10 @@
-"""M7-3's trajectory figure, from ``results/trajectories/trajectories.npz`` (``diffusion.trajectories``).
+"""The trajectory figure, from ``results/trajectories/trajectories.npz``.
 
     uv run --group plots python -m diffusion.trajectories_plot    # writes results/trajectories/trajectories.png and .pdf
 
-Needs only numpy and matplotlib, which the optional ``plots`` dependency group adds to this repo's
-environment. Five patients (rows) by HR, serum sodium and GCS (columns), in clinical units, over the
-48 hours:
-
-- visible values (what the model was shown): filled black dots;
-- held-out values (what the holdout scores): open black rings;
-- the diffusion model: the median of its draws (solid blue), its 5-95% band (light blue) and
-  three single draws (thin blue);
-- forward fill (orange steps) and mean imputation (dashed aqua), the two baselines.
-
-Each method has its own line style as well as its own colour, so none is told apart by colour alone.
+Five patients (rows) by HR, serum sodium and GCS (columns), in clinical units over the 48 hours: visible
+values (filled dots), held-out values (rings), the model's median, 5-95% band and three draws, and the two
+baselines, each method with its own line style as well as its own colour.
 """
 
 import argparse
@@ -29,7 +21,7 @@ from matplotlib.patches import Patch
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "trajectories"
 
-# Categorical slots 1-3 of the dataviz reference palette, checked for colour-blind separation.
+# colours that stay distinct for colour-blind readers
 DIFFUSION, FORWARD_FILL, MEAN = "#2a78d6", "#eb6834", "#1baf7a"
 INK, MUTED, GRID = "#1f1f1e", "#5f5e59", "#e6e5e0"
 TITLES = {"HR": "Heart rate (bpm)", "Na": "Serum sodium (mmol/L)", "GCS": "Glasgow Coma Score"}
@@ -52,7 +44,7 @@ def figure(data, record=None):
             ax.plot(hours, data["forward_fill"][i, :, j], color=FORWARD_FILL, linewidth=1.6, drawstyle="steps-post")
             ax.plot(hours, data["mean_imputation"][i, :, j], color=MEAN, linewidth=1.6, linestyle=(0, (5, 3)))
             visible, held_out = data["visible"][i, :, j], data["held_out"][i, :, j]
-            # Not clipped: a value at hour 0 or 47 sits on the axis edge and would show as half a marker.
+            # Not clipped, so a value at hour 0 or 47 shows whole.
             ax.plot(hours[visible], data["truth"][i, visible, j], "o", color=INK, markersize=3.5, zorder=5,
                     clip_on=False)
             ax.plot(hours[held_out], data["truth"][i, held_out, j], "o", markerfacecolor="white",
@@ -93,7 +85,7 @@ def figure(data, record=None):
     return fig
 
 def main(argv=None):
-    """The command line: M7-3's trajectory figure."""
+    """The command line: the trajectory figure."""
     parser = argparse.ArgumentParser(description="M7-3's trajectory figure.")
     parser.add_argument("--data", type=Path, default=OUT / "trajectories.npz")
     parser.add_argument("--out", type=Path, default=OUT)

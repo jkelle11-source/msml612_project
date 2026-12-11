@@ -31,7 +31,6 @@ def run(dataset, seed=42, **train_settings):
     model, history = train(tiny_config(**train_settings), dataset, seed, "cpu")
     return weights(model), history
 
-# --- one step on real data (M2-1 Definition of Done) -----------------------------------
 
 @needs_processed
 def test_one_training_step_on_a_real_batch():
@@ -50,7 +49,6 @@ def test_one_training_step_on_a_real_batch():
     assert torch.isfinite(weights(model)).all()
     assert not torch.equal(weights(model), initial)
 
-# --- the loss is scored on TrainMasker's targets; upstream's masking never runs ----------
 
 def test_upstreams_masking_never_runs(small_dataset, monkeypatch):
     def forbidden(*args, **kwargs):
@@ -103,7 +101,6 @@ def test_each_step_records_the_loss_and_gradient_of_its_own_batch_alone(small_da
             expected += [loss.item(), norm.item()]
     assert [v for h in history for v in (h["loss"], h["grad_norm"])] == pytest.approx(expected, rel=1e-5)
 
-# --- reproducibility ---------------------------------------------------------------------
 
 def test_same_seed_reproduces_the_run_and_another_seed_does_not(small_dataset):
     weights_a, history_a = run(small_dataset, seed=42)
@@ -123,7 +120,7 @@ def test_training_switches_on_deterministic_kernels(small_dataset, monkeypatch):
 def test_training_computes_float32_as_protocol_tf32_says(tf32, precision, small_dataset):
     config = tiny_config(epochs=1)
     if tf32 is None:
-        del config["protocol"]["tf32"]                                   # a config from before M6-2: float32
+        del config["protocol"]["tf32"]                                   # an older config: float32
     else:
         config["protocol"]["tf32"] = tf32
     try:
@@ -148,7 +145,6 @@ def test_an_epoch_end_hook_cannot_shift_the_training_streams(small_dataset):
     model, _ = train(tiny_config(), small_dataset, 42, "cpu", on_epoch_end=careless_hook)
     assert torch.equal(weights(model), plain)
 
-# --- clipping, schedule, history, hook ---------------------------------------------------
 
 def test_clipping_is_off_by_default_and_on_when_configured(small_dataset):
     default, history = run(small_dataset)                              # clip_grad_norm: null
@@ -164,8 +160,8 @@ def test_learning_rate_drops_by_gamma_at_each_milestone_epoch(small_dataset):
     assert [lr_by_epoch[e] for e in range(4)] == pytest.approx([1.0e-3, 1.0e-3, 1.0e-4, 1.0e-5])
 
 def test_no_drop_comes_before_the_first_epoch_has_trained(small_dataset):
-    # Upstream's int(0.75 * 1) = int(0.9 * 1) = 0 would train a 1-epoch run at 1e-5 throughout
-    # (M3-2 review); from 2 epochs on the milestones are upstream's, both at epoch 1 here.
+    # Upstream's int(0.75 * 1) = int(0.9 * 1) = 0 would train a 1-epoch run at 1e-5 throughout; from
+    # 2 epochs on the milestones are upstream's, both at epoch 1 here.
     _, one = run(small_dataset, epochs=1)
     _, two = run(small_dataset, epochs=2)
     assert [h["lr"] for h in one] == pytest.approx([1.0e-3] * 4)
@@ -187,7 +183,6 @@ def test_epoch_end_hook_gets_each_epoch_in_order_with_the_model(small_dataset):
     assert [epoch for epoch, _ in calls] == [0, 1, 2]
     assert all(seen is model for _, seen in calls)
 
-# --- the pairing hooks (M6-2) -----------------------------------------------------------
 
 def test_the_start_hook_gets_the_weights_as_built_once_before_any_step(small_dataset):
     calls = []

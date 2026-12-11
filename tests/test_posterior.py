@@ -67,7 +67,6 @@ def holdout_target(dataset, holdout, split="test"):
     cond, target = masker(dataset["mask"][idx], dataset["record_ids"][idx])
     return idx, cond, target.astype(bool)
 
-# --- what is kept -----------------------------------------------------------------------
 
 @pytest.mark.parametrize("holdout", ["random", "block"])
 def test_mean_and_sample_std_of_the_draws_at_every_position(run_dir, small_dataset, fake_sampler, holdout):
@@ -100,7 +99,6 @@ def test_the_draws_are_kept_unless_told_not_to(run_dir, small_dataset, fake_samp
     record = draw_posterior(run_dir, small_dataset, "cpu", holdout="block", keep_draws=False, log=quiet)
     assert not (run_dir / "draws_test_block_0.1.npy").exists() and record["draws_kept"] is False
 
-# --- what the sampler gets --------------------------------------------------------------
 
 def test_the_frozen_sampler_at_fifty_draws(run_dir, small_dataset, fake_sampler):
     record = draw_posterior(run_dir, small_dataset, "cpu", log=quiet)
@@ -125,7 +123,6 @@ def test_it_draws_the_validation_split_when_told(run_dir, small_dataset, fake_sa
     np.testing.assert_array_equal(fake_sampler[0]["cond_mask"], cond)
     assert record["n_patients"] == len(idx) and (run_dir / "posterior_val_random_0.1.npz").exists()
 
-# --- the real sampler -------------------------------------------------------------------
 
 def test_with_the_real_sampler_mean_and_std_match_an_independent_pass(run_dir, small_dataset):
     draw_posterior(run_dir, small_dataset, "cpu", n_draws=3, log=quiet)
@@ -146,7 +143,6 @@ def test_drawing_twice_gives_identical_files(run_dir, small_dataset, tmp_path):
     for name in ("posterior_test_random_0.1.npz", "draws_test_random_0.1.npy"):
         assert (run_dir / name).read_bytes() == (other / name).read_bytes()
 
-# --- refusals and restarts --------------------------------------------------------------
 
 def test_an_unfinished_run_is_refused(run_dir, small_dataset, fake_sampler):
     (run_dir / "summary.json").unlink()

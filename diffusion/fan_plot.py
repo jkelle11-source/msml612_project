@@ -1,32 +1,14 @@
-"""M10-1's uncertainty fan plots: posterior draws with M9-3's 90% conformal band.
+"""Uncertainty fan plots: posterior draws with the 90% conformal band.
 
-    uv run --group plots python -m diffusion.fan_plot     # results/fan_plots/fan_plots.png, .pdf and .json
-    uv run --group plots python -m diffusion.fan_plot --report     # fan_plots_report.*: the final report's version
+    uv run --group plots python -m diffusion.fan_plot                   # results/fan_plots/fan_plots.*
+    uv run --group plots python -m diffusion.fan_plot --holdout block   # fan_plots_block.*
+    uv run --group plots python -m diffusion.fan_plot --report          # fan_plots_report.*: the report's version
 
-The same five test patients and three variables (HR, serum sodium, GCS) as M7-3's trajectory figure
-(``results/trajectories/trajectories.json``), from Ext 1+2 at seed 42, the run whose 50 draws
-``diffusion.posterior`` kept (``draws_test_random_0.1.npy``). Each panel, in clinical units over the 48
-hours:
-
-- visible values (what the model was shown): filled black dots;
-- held-out values (what the holdout scores): open black rings;
-- 20 of the posterior draws (thin blue), passing through the visible values;
-- the posterior mean (solid blue), the centre of the band;
-- the 90% conformal band (light blue): mu +/- qhat (sigma + eps) at every hidden hour, pinched to the
-  value at every visible one (PROJECT_PLAN §4.3, M9-3). Its guarantee covers the held-out values only:
-  at an hour never recorded there is no true value, and the band shows the posterior's spread alone.
-
-**The band's qhat** is M9-3's patient-level cutoff (each patient's 90%-rule score, ``eval.conformal``),
-calibrated on every scored test patient except the five plotted. So the five are new patients to their
-own band, as the guarantee asks: each has at least 90% of its held-out values inside with probability at
-least 90%. ``fan_plots.json`` records qhat, the calibration count, and how many of the plotted held-out
-values fall inside. The run's posterior files are checked as ``diffusion.conformal`` checks them, and the
-draws against the posterior mean they were averaged into.
-
-**The report's version** (``--report``, M10-2) draws three of the five patients (``REPORT_PATIENTS``) at
-print size, the report's full text width, as ``fan_plots_report.png``, ``.pdf`` and ``.json``. Its band
-is the same one, calibrated without all five, so each of its panels is the full figure's; its record
-counts the held-out values inside the band for the three alone.
+The trajectory figure's five test patients and three variables (HR, sodium, GCS), from Ext 1+2 at seed 42:
+visible values (filled dots), held-out values (rings), 20 posterior draws, their mean, and the band
+mu +/- qhat (sigma + eps), calibrated on every scored test patient but the five plotted, so each is a new
+patient to its band. The band's guarantee covers held-out values only: at an hour never recorded it shows
+the posterior's spread alone. ``--report`` draws three of the five at the report's print size, same band.
 """
 
 import argparse
@@ -48,24 +30,24 @@ RUN = OUTPUTS / "sweep" / "ext1+2_random_seed42"
 TRAJECTORIES = RESULTS / "trajectories" / "trajectories.json"
 VARIABLES = ("HR", "Na", "GCS")
 N_SHOWN = 20
-# The report's three (M10-2): a wide band before a first visible value (139841's HR), the sodium
-# talking point (137542) and all three held-out values outside the band (137542's HR, 140743's GCS)
+# The report's three: a wide band before a first visible value (139841's HR), the sodium example
+# (137542) and the three held-out values outside the band (137542's HR, 140743's GCS).
 REPORT_PATIENTS = (137542, 139841, 140743)
 PER_PATIENT = ("record_ids", "truth", "visible", "held_out", "centre", "low", "high")   # patient axis first
 
-# The trajectory figure's style (diffusion.trajectories_plot), so the two figures read alike
+# the trajectory figure's colours
 DIFFUSION, INK, MUTED, GRID = "#2a78d6", "#1f1f1e", "#5f5e59", "#e6e5e0"
 TITLES = {"HR": "Heart rate (bpm)", "Na": "Serum sodium (mmol/L)", "GCS": "Glasgow Coma Score"}
-# Sizes in inches and points: the full figure, and the report's version drawn at its print size
+# sizes in inches and points: the full figure and the report's print size
 FULL = {"width": 12, "row": 2.3, "tick": 8, "title": 11, "label": 9, "legend": 9, "note": 9, "dot": 3.5,
         "ring": 8, "ring_edge": 1.6, "mean": 2, "draw": 0.5}
 PRINT = {"width": 7.0, "row": 1.25, "tick": 6, "title": 7.5, "label": 6.5, "legend": 6.5, "note": 6, "dot": 2.2,
          "ring": 5, "ring_edge": 1.1, "mean": 1.3, "draw": 0.35}
 
 def leave_out_qhat(scores, target, left_out, alpha=ALPHA, level=LEVEL):
-    """M9-3's patient-level qhat from every scored patient but ``left_out`` (positions).
+    """The patient-level qhat from every scored patient but ``left_out`` (positions).
 
-    Returns qhat, the number of patients it was calibrated on, and every patient's 90%-rule score.
+    Returns qhat, the number of calibration patients, and every patient's 90%-rule score.
     """
     rule = patient_scores(scores, target, rule="quantile", level=level)
     calibrating = ~np.isnan(rule)
@@ -133,8 +115,7 @@ def inside_counts(data):
 def subset(data, record, record_ids):
     """``data`` and ``record`` for ``record_ids`` alone, some of the plotted patients, in that order.
 
-    The band is the one ``fan_data`` calibrated without every plotted patient, so each patient's panels
-    stay as they were; the record's per-patient entries are taken again for the patients kept.
+    The band stays the one ``fan_data`` calibrated without every plotted patient.
     """
     plotted = [int(r) for r in data["record_ids"]]
     missing = [int(r) for r in record_ids if int(r) not in plotted]
@@ -168,8 +149,7 @@ def figure(data, record, style=FULL):
             ax.plot(hours, np.where(data["visible"][i, :, j], data["truth"][i, :, j], data["centre"][i, :, j]),
                     color=DIFFUSION, linewidth=style["mean"])
             visible, held_out = data["visible"][i, :, j], data["held_out"][i, :, j]
-            # Not clipped: a value at hour 0 or 47 sits on the axis edge and would show as half a marker. An
-            # empty unclipped series breaks constrained layout, so a panel with none gets no series.
+            # Not clipped, so a value at hour 0 or 47 shows whole; an empty unclipped series breaks the layout.
             if visible.any():
                 ax.plot(hours[visible], data["truth"][i, visible, j], "o", color=INK, markersize=style["dot"],
                         zorder=5, clip_on=False)
@@ -215,7 +195,7 @@ def figure(data, record, style=FULL):
     return fig
 
 def main(argv=None):
-    """The command line: M10-1's fan plots."""
+    """The command line: the fan plots."""
     parser = argparse.ArgumentParser(description="M10-1's fan plots: posterior draws with M9-3's 90% conformal band.")
     parser.add_argument("--run", type=Path, default=RUN, help="the run folder holding diffusion.posterior's draws")
     parser.add_argument("--holdout", choices=("random", "block"), default="random")

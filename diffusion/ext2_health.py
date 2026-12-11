@@ -1,27 +1,11 @@
-"""Extension 2's mechanical health check (M5-2): does the model with the ContinuousTimeEncoding train?
+"""Ext 2's mechanical health check: does the model with the ContinuousTimeEncoding train?
 
     uv run python -m diffusion.ext2_health
 
-Trains Ext 2 at one seed through the unchanged ``diffusion.run.run`` for the fewest epochs that
-reach ``HEALTH_STEPS`` optimizer steps (3 epochs at batch 16), so the run's own 500-step health
-report is complete: every loss and gradient norm finite, the loss dropping, no collapse toward 0,
-no exploding gradients. It also records how far the encoder's gate (which starts at 0) has opened
-and the encoder's gradient norm on the last step, both of which must be nonzero for the encoder to
-be in use, and passes only if all three hold. That is the issue's mechanical gate, nothing more.
-
-The issue asks for the check on high-autocorrelation variables, where recency should matter most
-(PROJECT_PLAN §4.2), so the record adds validation MAE on ``VARIABLES`` alone, scored exactly as the
-run's own validation (``EvalMasker``'s targets, the validation sampler's frozen draws, median).
-§4.2 names heart rate and SpO2; SpO2 is not one of our 35 features (SaO2, a sparse lab, is), so
-SysABP stands in: after HR it is the densest vital apart from Urine, and changes slowly hour to hour
-(settled in M5-2).
-
-The base model goes through the same short run and is recorded beside it as ``base_reference``,
-for scale only: three epochs say nothing about whether Ext 2 helps, which waits for the paired
-5-seed sweep. The runs are not tracked on wandb: ``run`` names them after variant and seed, and
-``ext2_random_seed42`` is the name of the full single-seed health run (M5-3).
-
-Writes ``results/ext2_health.json``; the run folders go to ``outputs/ext2_health/``.
+Trains Ext 2 at one seed for the 500 steps of ``diffusion.run``'s health report, and passes if the report
+is healthy and the encoder is in use: its gate, which starts at 0, has moved, and its gradient is not 0.
+The record adds validation MAE on HR and SysABP alone (SpO2 is not one of our 35 variables) and base's
+same short run for scale. Writes ``results/ext2_health.json``.
 """
 
 import argparse
@@ -137,7 +121,7 @@ def health_check(config, dataset, seed=42, device="cpu", runs_dir=RUNS_DIR, n_st
     return record
 
 def main(argv=None):
-    """The command line: extension 2's mechanical health check (M5-2)."""
+    """The command line: Ext 2's mechanical health check."""
     parser = argparse.ArgumentParser(description="Extension 2's mechanical health check (M5-2).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")

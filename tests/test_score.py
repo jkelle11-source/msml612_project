@@ -68,7 +68,6 @@ def fake_sampler(monkeypatch):
     monkeypatch.setattr(EvalSampler, "batches", batches)
     return seen
 
-# --- what is scored ---------------------------------------------------------------------
 
 def test_the_median_is_scored_on_exactly_the_held_out_values(run_dir, small_dataset, fake_sampler):
     scores = score(run_dir, small_dataset, "cpu", log=quiet)
@@ -113,7 +112,6 @@ def test_the_sampler_is_the_frozen_protocols(run_dir, small_dataset, fake_sample
                                  "eval_n_samples": protocol["eval_n_samples"],
                                  "eval_batch_size": protocol["eval_batch_size"]}
 
-# --- the weights scored -----------------------------------------------------------------
 
 def test_the_runs_own_weights_are_scored(run_dir, small_dataset, tmp_path):
     config = quick_protocol(tmp_path)
@@ -185,7 +183,6 @@ def test_scoring_twice_gives_identical_files(run_dir, small_dataset, tmp_path):
     assert {k: v for k, v in first.items() if k != "seconds"} == {k: v for k, v in second.items() if k != "seconds"}
     assert (run_dir / "median_test_random_0.1.npy").read_bytes() == median
 
-# --- what is written --------------------------------------------------------------------
 
 def test_both_files_are_written_named_for_what_was_scored(run_dir, small_dataset, fake_sampler):
     scores = score(run_dir, small_dataset, "cpu", holdout="block", log=quiet)
@@ -195,7 +192,7 @@ def test_both_files_are_written_named_for_what_was_scored(run_dir, small_dataset
     assert scores["holdout_settings"] == {"block_eval_masker_seed": 8080, "block_window_hours": 3}
 
 def test_the_offgrid_holdout_is_scored_under_a_name_of_its_own(run_dir, small_dataset, fake_sampler):
-    # §4.1's grid check (M6-3): base's and Ext 1's runs scored, without retraining, off the grid.
+    # §4.1's grid check: base's and Ext 1's runs scored off the grid, without retraining.
     scores = score(run_dir, small_dataset, "cpu", holdout="offgrid", log=quiet)
     idx = small_dataset["test_idx"]
     cond, target = OffGridBlockEvalMasker.from_config()(small_dataset["mask"][idx], small_dataset["record_ids"][idx])
@@ -205,7 +202,6 @@ def test_the_offgrid_holdout_is_scored_under_a_name_of_its_own(run_dir, small_da
     assert scores["holdout_settings"] == {"offgrid_block_eval_masker_seed": 9090, "block_window_hours": 3,
                                           "offgrid_block_offset_hours": 1}
 
-# --- span_mae: a holdout's MAE over some hours, from a saved scoring (§4.1's grid check, M6-3) ------
 
 def miss_by_the_hour(run_dir, small_dataset, name):
     """Overwrite a scoring's saved median so every box misses by its hour (0, 1, ..., 47): the MAE over
@@ -273,7 +269,6 @@ def test_the_command_line_scores_a_run(run_dir, small_dataset, fake_sampler, tmp
     assert (run_dir / "scores_test_block_0.1.json").exists()
     assert '"mae"' in capsys.readouterr().out
 
-# --- wandb ------------------------------------------------------------------------------
 
 class FakeApi:
     updates = []
@@ -302,7 +297,7 @@ def test_scores_join_the_runs_wandb_summary_under_the_baselines_keys(fake_api):
     assert attach_to_wandb(SCORES, "online")
     assert fake_api == [("DATA612/msml612-csdi/abc123", {
         "random/0.1/test/mae": 0.23, "random/0.1/test/rmse": 0.5,
-        # M6-2: what diffusion.results collects and checks, flat as wandb keeps a block anyway
+        # what diffusion.results collects and checks, flat as wandb keeps a block anyway
         "random/0.1/test/gpu": "Tesla T4", "random/0.1/test/tf32": False,
         "random/0.1/test/sampler.eval_sampling_seed": 2021, "random/0.1/test/sampler.eval_n_samples": 100,
         "random/0.1/test/sampler.eval_batch_size": 16, "random/0.1/test/holdout_settings.eval_masker_seed": 7,
@@ -330,7 +325,6 @@ def test_nothing_is_sent_unless_online_or_for_an_untracked_run(fake_api, monkeyp
     assert attach_to_wandb(SCORES)                              # unset: online, as diffusion.run
     assert len(fake_api) == 1
 
-# --- the paired GPU (M6-2) --------------------------------------------------------------
 
 def picked(tmp_path, gpu):
     """The repo's config with ``protocol.paired_gpu`` set to ``gpu``."""

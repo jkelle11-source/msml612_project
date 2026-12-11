@@ -1,6 +1,7 @@
-"""The training loop around the reused CSDI diffusion process (M2-1): ``TrainMasker``'s conditioning
-masks in place of upstream's own, the two training regimes (``REGIMES``, M6-2), and the CUDA settings
-every run shares (deterministic kernels, ``protocol.tf32``)."""
+"""The training loop around the reused CSDI diffusion process: ``TrainMasker``'s conditioning masks in place
+of upstream's own, the two training regimes (``REGIMES``), and the CUDA settings every run shares
+(deterministic kernels, ``protocol.tf32``).
+"""
 
 import os
 
@@ -12,36 +13,33 @@ from diffusion.streams import RunStreams
 from diffusion.data import train_loader, to_batch
 from models.build import build_model
 
-# The training regimes (PROJECT_PLAN §3.1, M6-2), by ``train.regime``: TrainMasker's strategy, and
-# the holdout validation tracks (diffusion.score's names). Test scoring is the same in both.
+# The training regimes (train.regime): TrainMasker's strategy and the holdout validation tracks;
+# test scoring is the same in both.
 REGIMES = {"random": {"strategy": "random", "holdout": "random"},
            "block-aware": {"strategy": "mix", "holdout": "block"}}
 
 def regime_name(config):
-    """``random`` or ``block-aware``, from ``train.regime``; a config saved before M6-2 has none: random."""
+    """``random`` or ``block-aware``, from ``train.regime`` (older configs have none: random)."""
     regime = config["train"].get("regime", "random")
     if regime not in REGIMES:
         raise ValueError(f"train.regime must be one of {list(REGIMES)}, not {regime!r}")
     return regime
 
 def use_deterministic_kernels():
-    """Make reruns bit-identical on CUDA too (M3-1).
+    """Make reruns bit-identical on CUDA too.
 
-    Some CUDA kernels add floating-point numbers in whatever order their threads finish, so two
-    identical runs drift apart. This switches PyTorch to deterministic kernels, and makes it raise
-    on any op that has none. cuBLAS reads CUBLAS_WORKSPACE_CONFIG when CUDA first runs a matrix
-    multiply, so this must come before any CUDA work in the process; a value already set is kept.
-    The switch is process-wide and stays on, so validation and scoring passes after it are covered.
+    Some CUDA kernels add floating-point numbers in whatever order their threads finish, so identical runs
+    drift apart. cuBLAS reads CUBLAS_WORKSPACE_CONFIG when CUDA first runs a matrix multiply, so call this
+    before any CUDA work. The switch is process-wide and stays on.
     """
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.use_deterministic_algorithms(True)
 
 def use_tf32(on):
-    """Let CUDA compute float32 matrix multiplies and cuDNN convolutions in TF32, or not (M6-2).
+    """Let CUDA compute float32 matrix multiplies and cuDNN convolutions in TF32, or not.
 
-    ``protocol.tf32`` decides it, the same for every run (PROJECT_PLAN §3.3). Off, both are full
-    float32 ("ieee"), overriding PyTorch's default of TF32 convolutions on an A100, L4 or H100. A T4,
-    MPS and the CPU have no TF32, so there it changes nothing. Process-wide, like the kernels switch.
+    ``protocol.tf32`` decides it, the same for every run. Off overrides PyTorch's default of TF32 convolutions
+    on an A100, L4 or H100; a T4, MPS and the CPU have no TF32. Process-wide, like the kernels switch.
     """
     precision = "tf32" if on else "ieee"
     torch.backends.cuda.matmul.fp32_precision = precision
@@ -51,16 +49,14 @@ def train(config, dataset, run_seed, device, on_epoch_end = None, on_step_end = 
           on_start = None, on_checkpoint = None, resume = None):
     """Train one model; returns ``(model, history)``, the history of the epochs trained in this call.
 
-    ``on_checkpoint(state)`` is called at the end of every epoch, after ``on_epoch_end``, with
-    ``{"epoch", "model", "optimizer", "scheduler"}`` (the epoch just finished and the three state
-    dicts): all a run needs to resume at that epoch boundary (M6-2). ``resume`` is such a state: the
-    model is still built from the run seed and handed to ``on_start`` as built, then given the
-    state, and training goes on from the next epoch. Every stream is a function of the run seed and
-    the epoch (``RunStreams``), so a resumed run ends exactly as an uninterrupted one.
+    ``on_checkpoint(state)`` is called after ``on_epoch_end`` at the end of every epoch, with the epoch and the
+    model, optimizer and scheduler states: all a run needs to resume. ``resume`` is such a state: the model is
+    still built from the run seed and handed to ``on_start`` as built, then given the state. Every stream is a
+    function of the run seed and the epoch, so a resumed run ends exactly as an unbroken one.
     """
 
     use_deterministic_kernels()
-    use_tf32(config["protocol"].get("tf32", False))     # a config from before M6-2 has none: float32
+    use_tf32(config["protocol"].get("tf32", False))     # older configs have none: float32
 
     streams = RunStreams(run_seed, REGIMES[regime_name(config)]["strategy"],
                          config["protocol"]["block_window_hours"])
@@ -68,8 +64,7 @@ def train(config, dataset, run_seed, device, on_epoch_end = None, on_step_end = 
 
     model = build_model(config, device)
 
-    # Pairing checks (M6-2): the starting weights, as built from the run seed, once. A copy, so the
-    # hook cannot change them; a run resumed from a checkpoint loads it after this, never before.
+    # The starting weights as built, for the pairing hashes: a copy, so the hook cannot change them.
     if on_start is not None:
         on_start({key: value.detach().clone() for key, value in model.state_dict().items()})
 
@@ -79,9 +74,8 @@ def train(config, dataset, run_seed, device, on_epoch_end = None, on_step_end = 
                      lr = train_config["lr"],
                      weight_decay = train_config["weight_decay"])
     
-    # A drop is never before epoch 1 (ours, M3-2 review): upstream's int(0.75 * epochs) is 0 for a
-    # 1-epoch run, and a milestone of 0 drops the lr before the first step. From 2 epochs on, and
-    # at 150 and 180 of 200, the milestones are upstream's.
+    # Never drop before epoch 1: upstream's int(0.75 * epochs) is 0 for a 1-epoch run, which drops the
+    # learning rate before the first step. From 2 epochs on the milestones are upstream's.
     scheduler = MultiStepLR(optimizer = optimizer, 
                             milestones = [
                                 max(1, int(f * train_config["epochs"]))
@@ -121,10 +115,8 @@ def train(config, dataset, run_seed, device, on_epoch_end = None, on_step_end = 
             loss = model(to_batch(values, mask, cond_mask),
                          generator = streams.diffusion)
 
-            # Pairing checks (M6-2): what this step drew from the data-order and train-mask streams,
-            # as copies taken before the model saw them, and the diffusion generator's state once the
-            # step's timesteps and noise are drawn. Called after the forward pass, so nothing the hook
-            # does to what it is given can reach training.
+            # For the pairing hashes: copies of this step's batch and masks, and the diffusion generator's state;
+            # called after the forward pass, so the hook cannot reach training.
             if on_batch is not None:
                 on_batch(epoch, *drawn, streams.diffusion.get_state())
 
@@ -139,7 +131,7 @@ def train(config, dataset, run_seed, device, on_epoch_end = None, on_step_end = 
                                   "grad_norm": grad_norm.item(),
                                   "lr": scheduler.get_last_lr()[0]})
 
-            # Live view of the history (M3-1): the run log and wandb (M3-2) read each record here.
+            # the run log and wandb read each step's record here
             if on_step_end is not None:
                 on_step_end(dict(train_history[-1]))
 

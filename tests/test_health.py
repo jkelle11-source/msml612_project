@@ -52,7 +52,6 @@ def ext1_run(**kwargs):
 def ext2_run(**kwargs):
     return fake_run("ext2", run_id="run3", **kwargs)
 
-# --- the record ---------------------------------------------------------------------------
 
 def test_the_record_by_hand():
     result = record([fake_run(), ext1_run(metadata=APPLE_M4)], notes={"base": "the gate run, reused"})
@@ -110,7 +109,6 @@ def test_a_float_wandb_rounded_in_its_last_digit_is_not_a_mismatch():
     run["summary"]["final_val_mae"] = 0.25 * (1 + 1e-15)
     assert record([run])["runs"]["base"]["final_val_mae"] == 0.25      # the logged value, not the summary's
 
-# --- refusals -----------------------------------------------------------------------------
 
 def unfinished(runs): runs[0]["state"] = "running"
 def short(runs): runs[0]["history"] = runs[0]["history"][:3 * STEPS_PER_EPOCH]
@@ -154,7 +152,6 @@ def test_each_regime_is_validated_on_its_own_holdout():
     assert record(block_aware)["validation"]["holdout"] == "block"
     assert record([fake_run(), ext1_run()])["validation"]["holdout"] == "random"
 
-# --- the encoders' gates ------------------------------------------------------------------
 
 def test_the_gate_is_read_from_the_runs_weights():
     run = ext1_run()
@@ -191,7 +188,6 @@ def test_weights_missing_an_encoders_gate_are_refused():
     with pytest.raises(ValueError, match="its weights have no time_encoder.gate"):
         record([run])
 
-# --- the command line ---------------------------------------------------------------------
 
 def test_the_command_line_writes_the_record(tmp_path):
     runs = {"DATA612/msml612-csdi/run1": fake_run(), "DATA612/msml612-csdi/run2": ext1_run()}

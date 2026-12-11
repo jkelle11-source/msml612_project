@@ -1,5 +1,6 @@
-"""The headline table (M7-2): paired Δ, SE and CI worked out by hand, verdicts, gates, refusals, the
-post-hoc read on a tiny dataset recomputed another way, and the committed record against its files."""
+"""The headline table: paired Δ, SE and CI worked out by hand, verdicts, gates, refusals, the post-hoc
+read on a tiny dataset recomputed another way, and the committed record against its files.
+"""
 import copy
 import json
 import math
@@ -54,7 +55,6 @@ def make_manifest(store, gate=lambda regime, variant, field, seed: 0.1):
 def real(name):
     return json.loads((RESULTS / name).read_text())
 
-# ---------------------------------------------------------------- paired Δ, SE, CI
 
 def test_a_paired_delta_worked_out_by_hand():
     """Base's MAEs spread over seeds; Ext 1 is base plus 0.1, 0.3, 0.2, 0.4, 0.0 at seeds 42-46.
@@ -133,7 +133,6 @@ def test_one_seed_is_refused():
     with pytest.raises(ValueError, match="at least 2 seeds"):
         paired({"42": 0.1})
 
-# ---------------------------------------------------------------- verdicts
 
 @pytest.mark.parametrize("delta, weights, group, expected", [
     ({"mean": 0.001, "se": 0.002, "ci95": [-0.004, 0.006]}, difference("ext1", "base"), "main",
@@ -174,7 +173,6 @@ def test_the_error_bar_decides_and_the_ci_does_not():
     assert row["verdict"] == ("SE-separated: Ext 1 is worse than base, by 1.4 SE. The 95% CI includes 0, so this "
                               "is not established at 95%; it allows a gain of at most 0.0096.")
 
-# ---------------------------------------------------------------- gates
 
 def test_gate_sizes_not_signs():
     """Gates −0.2, 0.2, −0.1, 0.1, 0.3: |gate| 0.2, 0.2, 0.1, 0.1, 0.3, mean 0.18; deviations 0.02, 0.02,
@@ -197,7 +195,6 @@ def test_gates_go_beside_each_extensions_delta_vs_base_only():
             expected = GATE_FIELDS[variant]
         assert tuple(row["gates"] or ()) == expected, row["name"]
 
-# ---------------------------------------------------------------- the record and its refusals
 
 def tiny_baselines():
     test = {"n_patients": 800, "n_targets": 100, "mean_imputation": {"mae": 0.7, "rmse": 1.0},
@@ -245,7 +242,6 @@ def test_baselines_scored_on_another_holdout_are_refused(which):
     with pytest.raises(ValueError, match="not the frozen"):
         baseline_rows(*records, PROTOCOL)
 
-# ---------------------------------------------------------------- the post-hoc read
 
 def tiny_dataset():
     """Six patients charted at random, test split 1-4. Raw values sit in range (pH 7.4 ± 0.1); patient 2
@@ -343,7 +339,6 @@ def test_a_median_that_is_not_the_scored_one_is_refused(tmp_path):
     with pytest.raises(ValueError, match="ext2_random_seed43's median_test_block_0.1.npy"):
         post_hoc(store, tmp_path, dataset, PROTOCOL)
 
-# ---------------------------------------------------------------- the committed record
 
 def fresh_record():
     record = headline(real("sweep.json"), real("sweep_manifest.json"), real("baselines.json"),
@@ -366,7 +361,8 @@ def test_the_committed_record_labels_every_null_and_carries_every_ci():
 
 def whole_sweep_here():
     """Every median the post-hoc read loads: each run's, under both headline holdouts. A partial copy
-    (M7-3 and M9-2 copy only the runs they read) is not the sweep's folder."""
+    (the trajectory and per-variable steps copy only the runs they read) is not the sweep's folder.
+    """
     store = real("sweep.json")
     return all((REAL_SWEEP / run["run"] / f"median_test_{holdout.replace('/', '_')}.npy").exists()
                for variants in store["runs"].values() for runs in variants.values() for run in runs.values()

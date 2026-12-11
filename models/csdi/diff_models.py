@@ -5,10 +5,8 @@ import math
 
 
 def get_torch_trans(heads=8, layers=1, channels=64):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    ``layers`` Transformer encoder layers (GELU, feed-forward 64), the denoiser's temporal or
-    feature attention.
+    """Upstream CSDI, unchanged: ``layers`` Transformer encoder layers (GELU, feed-forward 64), the
+    denoiser's temporal or feature attention.
     """
     encoder_layer = nn.TransformerEncoderLayer(
         d_model=channels, nhead=heads, dim_feedforward=64, activation="gelu"
@@ -16,15 +14,12 @@ def get_torch_trans(heads=8, layers=1, channels=64):
     return nn.TransformerEncoder(encoder_layer, num_layers=layers)
 
 def get_linear_trans(heads=8,layers=1,channels=64,localheads=0,localwindow=0):
-  """Upstream CSDI (Tashiro et al. 2021), reused with the adaptation below.
+  """Upstream CSDI, adapted: the linear-attention alternative to ``get_torch_trans``, imported on use.
 
-  The linear-attention alternative to ``get_torch_trans``; unused, as the PhysioNet config never
-  sets ``is_linear``. Adapted (M1-2): its import is deferred to the call, so the optional package is
-  needed only if it is used.
+  Unused: the PhysioNet config never sets ``is_linear``.
   """
-  # ADAPTED (M1-2): upstream imports this at module top. Deferred so the optional
-  # `linear_attention_transformer` package is only needed when is_linear=True, which
-  # the PhysioNet config never sets.
+  # ADAPTED: imported here rather than at the top, as upstream does, so the optional package is needed
+  # only when is_linear is set, which the PhysioNet config never does.
   from linear_attention_transformer import LinearAttentionTransformer
 
   return LinearAttentionTransformer(
@@ -37,20 +32,15 @@ def get_linear_trans(heads=8,layers=1,channels=64,localheads=0,localwindow=0):
     )
 
 def Conv1d_with_init(in_channels, out_channels, kernel_size):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    A 1-D convolution with Kaiming-normal initial weights.
-    """
+    """Upstream CSDI, unchanged: a 1-D convolution with Kaiming-normal initial weights."""
     layer = nn.Conv1d(in_channels, out_channels, kernel_size)
     nn.init.kaiming_normal_(layer.weight)
     return layer
 
 
 class DiffusionEmbedding(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    The embedding of the diffusion step t: a fixed sinusoidal table, then two linear layers with
-    SiLU.
+    """Upstream CSDI, unchanged: the embedding of the diffusion step t, a fixed sinusoidal table and two
+    linear layers with SiLU.
     """
     def __init__(self, num_steps, embedding_dim=128, projection_dim=None):
         """Build the table for ``num_steps`` steps, ``embedding_dim`` wide, and the two projections."""
@@ -75,9 +65,7 @@ class DiffusionEmbedding(nn.Module):
         return x
 
     def _build_embedding(self, num_steps, dim=64):
-        """The fixed ``(num_steps, 2 * dim)`` table: sin and cos of the step times frequencies from 1
-        to 10^4.
-        """
+        """The fixed ``(num_steps, 2 * dim)`` table: sin and cos of the step times frequencies 1 to 10^4."""
         steps = torch.arange(num_steps).unsqueeze(1)  # (T,1)
         frequencies = 10.0 ** (torch.arange(dim) / (dim - 1) * 4.0).unsqueeze(0)  # (1,dim)
         table = steps * frequencies  # (T,dim)
@@ -86,16 +74,13 @@ class DiffusionEmbedding(nn.Module):
 
 
 class diff_CSDI(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused with the adaptation below.
+    """Upstream CSDI, adapted: the denoiser, with two input hooks for Ext 1's and Ext 2's embeddings.
 
-    The denoiser. An input projection, residual blocks of temporal and feature attention conditioned
-    on the side information and the diffusion step, and an output projection to the predicted noise.
-    Adapted (M2-2): two input hooks add Ext 1's and Ext 2's embeddings to its input stream.
+    An input projection, residual blocks of temporal and feature attention conditioned on the side information
+    and the diffusion step, and an output projection to the predicted noise.
     """
     def __init__(self, config, inputdim=2):
-        """Build the denoiser from upstream's ``diffusion`` config block; ``inputdim`` 2 is the
-        conditional input (conditioning values and noisy targets).
-        """
+        """Build the denoiser from upstream's ``diffusion`` config, with ``inputdim`` input channels."""
         super().__init__()
         self.channels = config["channels"]
 
@@ -122,12 +107,11 @@ class diff_CSDI(nn.Module):
             ]
         )
 
-    def forward(self, x, cond_info, diffusion_step, *, mask_emb=None, time_enc=None):  # ADAPTED (M2-2): input hooks
-        """Predict the noise in ``x`` ``(B, inputdim, K, L)`` at ``diffusion_step``, given
-        ``cond_info``.
+    def forward(self, x, cond_info, diffusion_step, *, mask_emb=None, time_enc=None):  # ADAPTED: input hooks
+        """Predict the noise in ``x`` ``(B, inputdim, K, L)`` at ``diffusion_step``, given ``cond_info``.
 
-        ``mask_emb`` and ``time_enc``, ``(B, L, K, channels)`` or None, are added to the input
-        stream (README, Denoiser input-hook contract). Returns ``(B, K, L)``.
+        ``mask_emb`` and ``time_enc``, ``(B, L, K, channels)`` or None, are added to the input stream. Returns
+        ``(B, K, L)``.
         """
         B, inputdim, K, L = x.shape
 
@@ -136,11 +120,8 @@ class diff_CSDI(nn.Module):
         x = F.relu(x)
         x = x.reshape(B, self.channels, K, L)
 
-        # ADAPTED (M2-2): ours. Each hook is added to the input stream like a positional
-        # encoding, never to the attention logits (README, input-hook contract). A hook holds
-        # one channels-long vector per (timestep, feature), in our (B, T, D, channels) axis
-        # order, i.e. (B, L, K, channels) here. None skips the add, so the base model is
-        # computed exactly as upstream computes it.
+        # ADAPTED: each hook, (B, L, K, channels) here, is added to the input stream like a positional
+        # encoding, never to the attention logits. None skips the add, so the base model is upstream's.
         for name, hook in (("mask_emb", mask_emb), ("time_enc", time_enc)):
             if hook is not None:
                 if hook.shape != (B, L, K, self.channels):
@@ -166,15 +147,11 @@ class diff_CSDI(nn.Module):
 
 
 class ResidualBlock(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    One residual layer: the diffusion-step embedding added, temporal then feature attention, the
-    side information added, a gated activation.
+    """Upstream CSDI, unchanged: one residual layer (the diffusion-step embedding added, temporal then
+    feature attention, the side information added, a gated activation).
     """
     def __init__(self, side_dim, channels, diffusion_embedding_dim, nheads, is_linear=False):
-        """Build the projections and the temporal and feature attention layers (``nheads`` heads,
-        ``channels`` wide).
-        """
+        """Build the projections and the temporal and feature attention (``nheads`` heads, ``channels`` wide)."""
         super().__init__()
         self.diffusion_projection = nn.Linear(diffusion_embedding_dim, channels)
         self.cond_projection = Conv1d_with_init(side_dim, 2 * channels, 1)
@@ -191,9 +168,7 @@ class ResidualBlock(nn.Module):
 
 
     def forward_time(self, y, base_shape):
-        """Attention over time: each feature's sequence of L steps attends to itself (a no-op when L is
-        1).
-        """
+        """Attention over time: each feature's sequence of L steps attends to itself (a no-op when L is 1)."""
         B, channel, K, L = base_shape
         if L == 1:
             return y
@@ -221,9 +196,7 @@ class ResidualBlock(nn.Module):
         return y
 
     def forward(self, x, cond_info, diffusion_emb):
-        """One residual layer on ``x`` ``(B, channels, K, L)``: returns ``((x + residual) / sqrt(2),
-        skip)``.
-        """
+        """One residual layer on ``x`` ``(B, channels, K, L)``: returns ``((x + residual) / sqrt(2), skip)``."""
         B, channel, K, L = x.shape
         base_shape = x.shape
         x = x.reshape(B, channel, K * L)

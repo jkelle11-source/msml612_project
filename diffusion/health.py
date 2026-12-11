@@ -1,35 +1,12 @@
-"""The record of single-seed health runs (M5-3): every variant trains and validates end to end.
+"""The record of single-seed health runs: every variant trains and validates end to end.
 
-    uv run python -m diffusion.health bqoimtqw t504tr0f 8m16obhn --note base="the M4-1 gate run, reused"
+    uv run python -m diffusion.health bqoimtqw t504tr0f 8m16obhn --note base="the gate run, reused"
 
-Reads each training run from wandb, where ``diffusion.run`` streams everything it logs (M3-2),
-so a teammate's run is recorded without its output folder, and writes
-``results/health_seed<seed>.json``. A run is given by its wandb path (``entity/project/id``) or
-its bare id in the config's ``tracking`` project. For each variant the record holds:
-
-- where the run came from: its wandb path, tags, git commit, device, and machine;
-- the 500-step health report, recomputed from the run's logged steps with
-  ``diffusion.run.health_report`` and checked against the one the run wrote to its summary;
-- the final val MAE @10%, forward fill's, and the val curve: tracking validation (``n_samples``
-  draws on the val split), not the frozen protocol, which scores test with 100 (README, Scoring);
-- training and validation seconds, the median epoch, and the slowest one;
-- for each extension encoder the variant has (Ext 1's, Ext 2's, or both in Ext 1+2), the
-  encoder's gate, read from the run's ``model.pt``: a ``model.pt`` uploaded to the wandb run, or a
-  local one given with ``--weights``. A gate starts at 0, so one that has moved shows the encoder
-  in use. It is null when neither file is there.
-
-**Health only, not an effect measurement** (M5-3): one seed, validation only. Whether a
-variant helps waits for the paired 5-seed sweep (PROJECT_PLAN §3.3).
-
-Timings compare only between runs on one machine: Ext 1's validation passes on an Apple M4 took
-2.6 times as long as base's on an M4 Pro, and on the M4 Pro as long as base's (M5-3). The record
-names each run's machine and says whether its timings compare, and, when not all of them do,
-which runs share a machine and so compare with each other.
-
-Refused: an unfinished run, runs at different seeds or regimes, two runs of one variant, runs
-validated with different settings, a run that logged fewer epochs than its config trains, a run
-whose summary does not match its logged steps (health report, final val MAE), and weights given
-for a run without an encoder or without its encoder's gate.
+Reads each run from wandb, so a teammate's run needs no output folder, and writes
+``results/health_seed<seed>.json``: for each variant where it ran, the 500-step health report checked
+against the run's own, the tracked val MAE and curve, timings, and each extension encoder's gate. Health
+only: one seed says nothing about whether a variant helps. Timings compare only between runs on one
+machine, and the record says which do.
 """
 
 import argparse
@@ -50,8 +27,7 @@ STATUS = "health only, not an effect measurement"
 LABELS = ("out_dir", "variant")     # name a run, not what it trains: left out of config_differences
 VALIDATION_KEYS = ("validation.n_samples", "validation.batch_size", "protocol.eval_masker_seed",
                    "protocol.eval_sampling_seed", "protocol.eval_holdout_fraction")
-# Each extension's toggle: its encoder's gate in model.pt, as models.build_model names it, and the
-# gate's field in the record. A run from before M5-2 has no use_time_encoding: off.
+# Each extension's toggle: its gate's name in model.pt and its field in the record.
 GATES = {"use_mask_embedding": ("mask_encoder.gate", "mask_encoder_gate"),     # Ext 1, MissingnessEncoder
          "use_time_encoding": ("time_encoder.gate", "time_encoder_gate")}      # Ext 2, ContinuousTimeEncoding
 
@@ -229,7 +205,7 @@ def pairs(items, flag):
     return out
 
 def main(argv=None, fetch=fetch):
-    """The command line: record single-seed health runs from wandb (M5-3)."""
+    """The command line: record single-seed health runs from wandb."""
     parser = argparse.ArgumentParser(description="Record single-seed health runs from wandb (M5-3).")
     parser.add_argument("runs", nargs="+", help="wandb run paths (entity/project/id) or bare ids in the tracking project")
     parser.add_argument("--weights", action="append", default=[], metavar="VARIANT=PATH",

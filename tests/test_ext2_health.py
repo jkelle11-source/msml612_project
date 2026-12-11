@@ -20,7 +20,6 @@ def tiny_config():
     config["validation"].update(every_n_epochs=1, n_samples=2, batch_size=8)
     return config
 
-# --- epochs_for: the fewest epochs that reach the health report's 500 steps ---------------
 
 @pytest.mark.parametrize("n_train, batch_size, n_steps, epochs", [
     (2800, 16, 500, 3),         # ours: 175 steps an epoch, 525 in 3
@@ -33,7 +32,6 @@ def tiny_config():
 def test_epochs_for(n_train, batch_size, n_steps, epochs):
     assert epochs_for({"train": {"batch_size": batch_size}}, {"train_idx": np.arange(n_train)}, n_steps) == epochs
 
-# --- status: PASS only for a healthy run whose encoder is in use --------------------------
 
 SCORES = {"HR": {"mae": 0.2}, "SysABP": {"mae": 0.3}, "all": {"mae": 0.25}}
 
@@ -49,7 +47,6 @@ def test_status_passes_a_healthy_run_whose_encoder_is_in_use():
 def test_status_fails_otherwise(health, gate, grad, scores):
     assert status(health, gate, grad, scores) == "FAIL"
 
-# --- variable_mae: the named variables alone, on the run's own validation holdout ---------
 
 class ZeroImputer(nn.Module):
     """Stands in for the model: every draw is 0, so the median guess is 0 and a variable's MAE is
@@ -75,7 +72,6 @@ def test_variable_mae_scores_each_named_variable_on_the_validation_holdout(small
     assert scores["all"]["n_targets"] == int(target.sum())
     assert scores["all"]["mae"] == pytest.approx(np.abs(values[target == 1]).mean(), abs=1e-6)
 
-# --- the whole check, through main ----------------------------------------------------------
 
 def launch(tmp, dataset, *args):
     config = tiny_config()

@@ -1,38 +1,15 @@
-"""Reconstructed trajectories for the qualitative read (M7-3): the data behind the plots.
+"""Reconstructed trajectories for the qualitative read: the data behind the trajectory figure.
 
     uv run python -m diffusion.trajectories                  # writes results/trajectories/trajectories.npz and .json
     uv run python -m diffusion.trajectories --draw-check     # writes results/trajectories/draw_check.json
     uv run --group plots python -m diffusion.trajectories_plot   # the figure
 
-Five test patients by three variables (HR, serum sodium, GCS), in raw clinical units, on the frozen
-10% random holdout (``EvalMasker``): what the model was shown, the held-out values it was scored on,
-the imputations of the variant PROJECT_PLAN §3.5 picks (Ext 1+2: the lowest mean test MAE, not
-separated from base), and the two baselines (mean imputation, forward fill). The sweep's
-weights are not in Git or wandb: copy the variant's run folders from Drive into ``--sweep`` (default
-``outputs/sweep``) first. Every seed's ``model.pt`` is checked against its SHA-256 in
-``results/sweep_manifest.json``, and refused if it differs.
-
-- **Patients**: chosen by a fixed rule, not by eye (``pick_patients``): among the test patients with
-  at least one held-out value and at least two visible values in each of the three variables, five
-  evenly spaced in the test split's order.
-- **Draws**: ``--draws`` (100) from one seed's weights (``--seed``, 42), with ``EvalSampler``'s frozen
-  noise seed. The band and the few draws plotted come from them. They are the trajectories the model
-  believes, not the protocol's scoring: that pass drew 100 per patient over the whole test split, and
-  its median for each seed (``median_test_random_0.1.npy``) is kept beside them, every seed's, to show
-  whether the picture depends on the seed.
-- **Trajectories**: the model's draws keep the visible values and fill only what was hidden. The
-  sampler's output at a visible value is never meant to be read (nor scored), so it is replaced.
-- **Test-split MAE**, per variable in raw units, over every test patient: each seed's protocol median,
-  the two baselines, and linear interpolation between the visible values. Interpolation is not one
-  of the protocol's baselines and is not plotted: it is the simplest guess that reads both sides of
-  a gap, so it shows how much of the model's margin over forward fill that alone would explain. The
-  five patients are an illustration; these are the numbers behind it.
-- **Draw check** (``--draw-check``): the same kind of draws for every eligible patient, not only the
-  five, scored two ways: how many held-out values the 5-95% band covers, and how far the draws move
-  over 1 to 12 hours against how far the charted values really move.
-
-The draws and the curves are written to ``trajectories.npz`` (only numpy arrays, so the plotting step
-needs nothing of this repo's environment) and what was chosen and scored to ``trajectories.json``.
+Five test patients by HR, serum sodium and GCS, in clinical units, on the frozen 10% random holdout: what the
+model was shown, the held-out values, Ext 1+2's draws (``--draws`` 100 at ``--seed`` 42) and the two baselines.
+The patients are picked by a fixed rule (``pick_patients``), not by eye, and each seed's ``model.pt`` is
+checked against the run manifest. The record adds each variable's test-split MAE for every seed, the
+baselines and linear interpolation; ``--draw-check`` scores the draws' 5-95% band and movement over every
+eligible patient.
 """
 
 import argparse
@@ -179,13 +156,12 @@ def trajectories(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, lo
     guesses = {"forward_fill": forward_fill(values, cond), "mean_imputation": mean_imputation(values),
                "linear_interpolation": linear_interpolation(values, cond)}
 
-    def at(x):                                                      # the five patients, three variables
+    def at(x):
         """``x`` at the five patients and three variables."""
         return x[rows][..., columns]
 
-    # The sampler generates only what was hidden from it: at the visible values its output is
-    # whatever the denoiser left there (off by hundreds to thousands of units), never scored, so a
-    # trajectory keeps the visible values and takes the model's only in between, as CSDI's imputation does.
+    # The sampler's output at a visible value is never scored (it can be off by thousands of units), so
+    # a trajectory keeps the visible values, as CSDI's imputation does.
     visible, truth = at(cond).astype(bool), raw(at(values), mean, std)
 
     def imputed(z):
@@ -208,7 +184,7 @@ def trajectories(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, lo
         "mean_imputation": raw(at(guesses["mean_imputation"]), mean, std),
     }
 
-    def panel_mae(guess):                                           # (5, 3): each panel's held-out values
+    def panel_mae(guess):
         """Each panel's MAE over its held-out values, ``(5, 3)``."""
         err = np.abs(guess - arrays["truth"]) * arrays["held_out"]
         return (err.sum(axis=1) / arrays["held_out"].sum(axis=1)).round(3).tolist()
@@ -276,7 +252,7 @@ def draw_check(dataset, runs, seed, draws, device, config_path=CONFIG_PATH, log=
     }
 
 def main(argv=None):
-    """The command line: the data behind M7-3's trajectory plots."""
+    """The command line: the data behind the trajectory figure."""
     parser = argparse.ArgumentParser(description="The data behind M7-3's trajectory plots.")
     parser.add_argument("--variant", default="ext1+2",
                         help="the variant to read; PROJECT_PLAN §3.5 picks ext1+2. Its runs must be in --sweep")

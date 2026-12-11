@@ -1,37 +1,15 @@
-"""The paired sweep's results store (M6-2): every run's test scores, kept only if the runs are paired.
+"""The paired sweep's results store: every run's test scores, kept only if the runs are paired.
 
     uv run python -m diffusion.results --tag sweep                       # writes results/sweep.json
     uv run python -m diffusion.results --tag dry-run --seeds 42 43       # writes results/dry-run.json
 
-Reads every finished run with the tag from the config's ``tracking`` project on wandb, where
-``diffusion.run`` streams each training run and ``diffusion.score`` adds each test scoring to the
-run's summary (``random/0.1/test/mae``, ``.../rmse``, ``.../gpu``, the sampler's and holdout's
-settings and the per-variable MAE), so runs trained in different Colab sessions are collected
-without their output folders. Writes ``results/<tag>.json``:
-
-- ``runs[regime][variant][seed]``: the run, its wandb path, commit and training GPU, and under
-  ``scores`` the MAE, RMSE, scoring GPU and per-variable MAE of each holdout scored
-  (``random/0.1``, ``block/0.1``, base's ``random/0.5`` and ``random/0.9`` once M7-1 scores
-  them, and any other holdout ``diffusion.score`` knows). M7-2's table reads these;
-- ``configs[regime]``: the config every run of the regime trained with, extension toggles aside;
-- ``gpu``: the one GPU every run trained and was scored on (``protocol.paired_gpu``);
-- ``unscored``: the runs still missing a 10% holdout, whose score is null meanwhile, so the store
-  can be written while the sweep runs;
-- ``missing``: the cells ``sweep.regimes`` plans at ``protocol.run_seeds`` (``--seeds`` for fewer:
-  ``42 43`` for the dry run) with no finished run: one still training, one wandb lists as crashed
-  or failed, or a seed the sweep never reached, so M7-2's table never drops a cell unnoticed.
-
-The store is written only if the runs are paired (PROJECT_PLAN §3.3). Within a regime and seed,
-every variant's pairing hashes (``diffusion.run``, ``summary.pairing``) must be equal: the batches
-in their order, the train masks, the diffusion timesteps and noise, and the shared parts' starting
-weights; and each encoder's starting weights must be equal in every variant that has it (Ext 1's in
-ext1 and ext1+2, Ext 2's in ext2 and ext1+2). Every run of a regime must have the same config but
-for the toggles (how a run is validated aside: it does not touch training) and come from the same
-git commit, and every run must have trained, and every holdout been scored, on
-``protocol.paired_gpu``, the same for all. Every scoring must have used the frozen sampler and
-holdout of ``configs/config.yaml``, as the gate requires of its runs, and its ``protocol.tf32``,
-which every run must have trained with too. Refused besides: two runs in
-one cell, which wandb allows (a rerun gets the same name). Untag the one to leave out.
+Reads every finished run with the tag from wandb, where training and each test scoring are logged, so runs
+from different Colab sessions are collected without their output folders. Writes ``results/<tag>.json``:
+each run's MAE, RMSE, GPU and per-variable MAE by holdout, each regime's config, the runs still unscored,
+and the planned cells with no finished run. It writes nothing unless the runs are paired (PROJECT_PLAN
+§3.3): within a regime and seed every variant's pairing hashes match; a regime's runs share their config
+(toggles aside) and commit; every run trained and was scored on ``protocol.paired_gpu`` with the frozen
+sampler, holdout and TF32; and no cell has two runs.
 """
 
 import argparse
@@ -48,7 +26,7 @@ from diffusion.score import holdout_settings
 
 RESULTS = ROOT / "results"
 UNITS = "standardized (train-split z-scores)"
-HEADLINE = ("random/0.1", "block/0.1")      # the two frozen holdouts every run is scored on (PROJECT_PLAN §3.1)
+HEADLINE = ("random/0.1", "block/0.1")      # the two frozen holdouts every run is scored on
 TOGGLES = tuple(VARIANTS["base"])           # the only config a seed's variants may differ in
 LABELS = ("out_dir", "variant", "seed", "regime", "device", "gpu")     # which run, where: not what it trains
 # <holdout>/<fraction>/test/<field>, as diffusion.score.attach_to_wandb writes them, for any holdout;
@@ -133,7 +111,7 @@ def problems(runs, protocol=None):
 
     sampler, tf32 = frozen_sampler(protocol), protocol.get("tf32", False)
     for run in runs:
-        trained = run["config"]["protocol"].get("tf32", False)         # none: a config from before M6-2, float32
+        trained = run["config"]["protocol"].get("tf32", False)         # none: an older config, float32
         if trained != tf32:
             found.append(f"{run['name']} trained with tf32 {trained}, not the protocol's {tf32}")
         for holdout, scores in scored_holdouts(run["summary"]).items():
@@ -180,7 +158,7 @@ def unpaired(regime, seed, hashes):
     found = []
     for stream in STREAMS:
         values = {variant: pairing.get(stream) for variant, pairing in hashes.items()}
-        if None in values.values() or len(set(values.values())) > 1:      # None: a run from before M6-2
+        if None in values.values() or len(set(values.values())) > 1:      # None: an older run
             found.append(f"{stream} is missing or differs across the {regime} regime's variants "
                          f"at seed {seed}: {values}")
     for encoder in ENCODERS:
@@ -194,9 +172,9 @@ def unpaired(regime, seed, hashes):
 def record(runs, tag, protocol=None, plan=None, seeds=None):
     """The store of ``runs`` (``fetch``'s dicts); raises ``ValueError`` listing what unpairs them.
 
-    ``plan`` is the sweep's cells, ``{regime: [variant, ...]}`` (default: ``sweep_plan``'s), and
-    ``seeds`` the seeds it trains them at (default: ``protocol.run_seeds``): ``missing`` lists every
-    planned cell at them with no finished run, a seed with none at all too (review of #58).
+    ``plan`` is the sweep's cells, ``{regime: [variant, ...]}`` (default ``sweep_plan``'s), and ``seeds`` the seeds
+    it trains them at (default ``protocol.run_seeds``): ``missing`` lists every planned cell at them with no
+    finished run.
     """
     protocol = frozen_protocol() if protocol is None else protocol
     plan = sweep_plan() if plan is None else plan
@@ -228,7 +206,7 @@ def record(runs, tag, protocol=None, plan=None, seeds=None):
     return store
 
 def main(argv=None, fetch=fetch):
-    """The command line: collect the paired sweep's test scores from wandb, checked (M6-2)."""
+    """The command line: collect the paired sweep's test scores from wandb, checked."""
     parser = argparse.ArgumentParser(description="Collect the paired sweep's test scores from wandb, checked (M6-2).")
     parser.add_argument("--tag", required=True, help="the runs' wandb tag, e.g. dry-run or sweep")
     parser.add_argument("--out", type=Path, help="store path (default results/<tag>.json)")

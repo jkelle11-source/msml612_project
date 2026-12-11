@@ -1,4 +1,4 @@
-"""The paired sweep's results store (M6-2): layout, every refusal, and real runs through it."""
+"""The paired sweep's results store: layout, every refusal, and real runs through it."""
 import copy
 import json
 
@@ -58,10 +58,10 @@ def fake_run(variant, seed, regime="random", scored=("random/0.1", "block/0.1"))
             "config": config_of(variant, seed, regime), "summary": summary,
             "metadata": {"git": {"commit": "abc1234"}}}
 
-SWEPT = ("base", "ext1", "ext2", "ext1+2")      # not ext1blind (M6-3): M8-4 trains it, only if triggered
+SWEPT = ("base", "ext1", "ext2", "ext1+2")      # not ext1blind, which only the attribution checks train
 
 def dry_run():
-    """The M6-2 dry run: four variants at two seeds, and base and Ext 1 block-aware at both."""
+    """The dry run: four variants at two seeds, and base and Ext 1 block-aware at both."""
     return ([fake_run(variant, seed) for variant in SWEPT for seed in (42, 43)]
             + [fake_run(variant, seed, "block-aware") for variant in ("base", "ext1") for seed in (42, 43)])
 
@@ -69,7 +69,6 @@ def find(runs, variant, seed, regime="random"):
     return next(r for r in runs if (r["config"]["variant"], r["config"]["seed"], r["config"]["regime"])
                 == (variant, seed, regime))
 
-# --- the store --------------------------------------------------------------------------
 
 def test_the_store_holds_each_runs_scores_by_regime_variant_and_seed():
     store = record(dry_run(), "dry-run")
@@ -126,7 +125,7 @@ def test_bases_robustness_rates_are_kept_beside_the_headline():
 
 def test_a_holdout_diffusion_score_knows_is_stored_whatever_its_name(monkeypatch):
     known = results.holdout_settings
-    monkeypatch.setattr(results, "holdout_settings",            # as once M6-3 adds its off-grid holdout
+    monkeypatch.setattr(results, "holdout_settings",            # as with the off-grid holdout
                         lambda protocol, holdout: {"offgrid_seed": 5} if holdout == "offgrid" else known(protocol, holdout))
     runs = dry_run()
     find(runs, "ext1", 42, "block-aware")["summary"] |= score_keys("offgrid/0.1", 0.31, {"offgrid_seed": 5})
@@ -144,7 +143,6 @@ def test_each_regime_may_come_from_a_commit_of_its_own():
     store = record(runs, "sweep")
     assert store["runs"]["block-aware"]["base"]["42"]["commit"] == "def5678"
 
-# --- what unpairs runs, and what keeps one out ------------------------------------------
 
 def changed(variant, seed, change, regime="random"):
     """``dry_run()`` with ``change(run)`` applied to one of its runs."""
@@ -243,7 +241,7 @@ def test_only_whats_wrong_is_listed():
 def test_a_run_from_before_tf32_was_recorded_trained_without_it():
     runs = dry_run()
     for run in runs:
-        del run["config"]["protocol"]["tf32"]                   # a config from before M6-2 has none
+        del run["config"]["protocol"]["tf32"]                   # older configs have none
     on, off = PROTOCOL | {"tf32": True}, PROTOCOL | {"tf32": False}
     assert "base_random_seed42 trained with tf32 False, not the protocol's True" in problems(runs, on)
     assert not any("trained with tf32" in problem for problem in problems(runs, off))
@@ -272,7 +270,6 @@ def test_no_runs_is_refused():
     with pytest.raises(ValueError, match="no finished run is tagged 'sweep'"):
         record([], "sweep")
 
-# --- real runs --------------------------------------------------------------------------
 
 class Tracker:
     """Stands in for a wandb run; keeps what ``results.fetch`` would read back."""
@@ -332,7 +329,6 @@ def test_real_runs_are_paired_and_a_mislabeled_one_is_caught(small_dataset, tmp_
     with pytest.raises(ValueError, match="data_order is missing or differs.*seed 42"):
         record([runs[0], mislabeled], "dry-run")
 
-# --- the command line -------------------------------------------------------------------
 
 def test_the_command_line_writes_the_store_named_for_the_tag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(results, "RESULTS", tmp_path)

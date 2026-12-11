@@ -1,4 +1,6 @@
-"""M8-2's latency record: the settings, the protocol's parts worked out by hand, a CPU run, and the join with the MAE records."""
+"""The latency record: the settings, the protocol's parts worked out by hand, a CPU run, and the join
+with the MAE records.
+"""
 import copy
 import json
 import statistics

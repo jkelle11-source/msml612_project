@@ -30,7 +30,6 @@ def per_slot(x, window=WINDOW):
 def masker() -> BlockEvalMasker:
     return BlockEvalMasker.from_config()
 
-# --- config ---------------------------------------------------------------------------
 
 def test_block_protocol_constants():
     protocol = CONFIG["protocol"]
@@ -42,12 +41,11 @@ def test_block_protocol_constants():
     assert protocol["block_eval_masker_seed"] not in other_seeds
 
 def test_block_masker_imports_from_the_package():
-    import eval                                 # the README names it as eval.BlockEvalMasker
+    import eval                                 # exported as eval.BlockEvalMasker
     assert eval.BlockEvalMasker is BlockEvalMasker
     assert eval.block_targets is block_targets
     assert {"BlockEvalMasker", "block_targets"} <= set(eval.__all__)
 
-# --- block_targets: hand-checkable fixture ---------------------------------------------
 
 TOY = np.array([[1, 0], [1, 1], [0, 0],      # slot 0 (hours 0-2): 3 observed
                 [1, 1], [0, 1], [1, 0]],     # slot 1 (hours 3-5): 4 observed
@@ -75,7 +73,6 @@ def test_asking_for_more_than_is_observed_raises():
     with pytest.raises(ValueError, match="observed"):
         block_targets(TOY, 8, np.random.default_rng(0), 3)
 
-# --- block_targets: shape and correctness ----------------------------------------------
 
 @pytest.mark.parametrize("window", [1, WINDOW, 4, GRID[0]])
 @pytest.mark.parametrize("observed_rate", [0.02, 0.2, 0.8])
@@ -151,7 +148,6 @@ def test_window_that_does_not_divide_the_hours_raises(window):
     with pytest.raises(ValueError, match="must divide"):
         block_targets(random_patient(), 10, np.random.default_rng(0), window)
 
-# --- block_targets: randomness ---------------------------------------------------------
 
 def test_randomness_comes_only_from_the_generator():
     mask = random_patient()
@@ -170,7 +166,6 @@ def test_the_generator_controls_the_targets():
     b = block_targets(mask, count, np.random.default_rng(2), WINDOW)
     assert not (a == b).all()
 
-# --- BlockEvalMasker: config ------------------------------------------------------------
 
 def test_from_config_reads_the_frozen_protocol(masker: BlockEvalMasker):
     assert masker.seed == CONFIG["protocol"]["block_eval_masker_seed"] == 8080
@@ -178,7 +173,6 @@ def test_from_config_reads_the_frozen_protocol(masker: BlockEvalMasker):
     assert masker.window == CONFIG["protocol"]["block_window_hours"] == 3
     assert masker.grid == GRID == (48, 35)
 
-# --- BlockEvalMasker: hand-checkable fixtures ---------------------------------------------
 
 def test_tiny_fixture_hides_floor_ten_percent():
     mask = np.zeros((3, *GRID), dtype=np.float32)
@@ -196,7 +190,6 @@ def test_one_value_an_hour_loses_one_whole_slot_and_one_value_of_the_next():
     _, target = BlockEvalMasker(8080, 0.1, 3)(mask, np.array([7]))
     assert sorted(per_slot(target[0]).tolist()) == [0] * 14 + [1, 3]
 
-# --- BlockEvalMasker: shape and correctness -----------------------------------------------
 
 def test_outputs_keep_shape_and_dtype(masker: BlockEvalMasker):
     mask = random_mask()
@@ -263,7 +256,6 @@ def test_wrong_grid_layout_raises(masker: BlockEvalMasker):
         with pytest.raises(ValueError, match="mask must be"):       # (N, D, T) would cut slots across features
             masker(wrong, np.arange(len(wrong)))
 
-# --- BlockEvalMasker: the frozen-protocol guarantees --------------------------------------
 
 def test_byte_identical_across_run_seeds():
     mask, ids = random_mask(), np.arange(50)
@@ -303,7 +295,6 @@ def test_holdout_is_pinned_to_a_known_fingerprint(masker: BlockEvalMasker):
 
 GOLDEN_SHA256 = "b75f346f4dac4fcd4e71c4c4f24d72f3c0990d8543ca1e5fd553700622ee20d6"
 
-# --- BlockEvalMasker: dry run on the real pipeline output ---------------------------------
 
 def test_dry_run_on_built_dataset(masker: BlockEvalMasker, small_dataset: dict[str, np.ndarray]):
     for split in ("val_idx", "test_idx"):
@@ -326,7 +317,7 @@ def test_set_a_holds_out_eval_maskers_ten_percent(masker: BlockEvalMasker, set_a
 
 @needs_raw_data
 def test_set_a_most_patients_lose_a_whole_window(masker: BlockEvalMasker, set_a: dict[str, np.ndarray]):
-    # M2-4's case for 3 hours: most patients lose at least one complete window before the trim.
+    # with 3-hour windows, most patients lose at least one complete window before the trim
     _, target = masker(set_a["mask"], set_a["record_ids"])
     observed, hidden = per_slot(set_a["mask"]), per_slot(target)
     assert ((hidden == observed) & (observed > 0)).any(axis=1).mean() == pytest.approx(0.94, abs=0.005)

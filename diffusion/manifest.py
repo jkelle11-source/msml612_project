@@ -1,34 +1,12 @@
-"""The paired sweep's run manifest (M7-1): what each run is, what it cost, and how to train it again.
+"""The paired sweep's run manifest: what each run is, what it cost, and how to train it again.
 
     uv run python -m diffusion.manifest --tag sweep          # reads outputs/sweep, writes results/sweep_manifest.json
 
-The results store (``diffusion.results``) holds each run's outcomes, read from wandb. The manifest
-holds what the store does not: each run's provenance and cost, read from the sweep's folder (``--out``,
-default ``outputs/<tag>``; on Colab the sweep wrote it to Google Drive, so copy it here first). It
-reads the folder, not wandb, because each extension's final gate is in ``model.pt`` alone: training
-never logs it, and the sweep's weights are not uploaded. Writes ``results/<tag>_manifest.json``:
-
-- ``tag``, ``commit``: from ``<out>/sweep.json``, the tag and git commit the folder was started with;
-- ``runs[regime][variant][seed]``, keyed as the store is, so M7-2 joins the two files:
-  - ``run``, ``wandb_run``, and ``config``, the run's ``config.yaml`` in full;
-  - ``rerun``: the command that trains and scores the cell again, at the commit, into another folder
-    under another tag (``<out>/sweep.json`` refuses a second tag), for ``diffusion.sweep --compare``,
-    with a ``diffusion.score`` step for each scoring the driver does not do (base's 50% and 90%);
-  - ``gpu``: the GPU it trained on (``summary.json``) and each scoring's (``scores_test_*.json``);
-  - ``seconds``: training, the sum of ``curve.json``'s epoch ``seconds``; validation, the sum of its
-    ``val_seconds``; and each scoring's ``seconds``. ``curve.json`` keeps one row per epoch, so a
-    resumed run's lost epochs (trained, then lost with a session before their checkpoint) are not
-    counted: this is what a run costs without interruption, not the GPU time billed;
-  - ``weights``: the final weights' path (``model.pt``; ``checkpoint.pt`` is only for resuming, and
-    holds an earlier epoch) and their SHA-256;
-  - ``gates``: each extension's gate in ``model.pt`` (``diffusion.health.GATES``), which starts at 0;
-    its size is how far training scaled the encoder's output up (PROJECT_PLAN §3.5). Base has none.
-
-Every run ``sweep.cells`` plans must be in the folder, finished (``summary.json``), and consistent:
-its config is its cell's, ``model.pt`` is the weights its summary and every scoring name, its curve has
-each epoch once, it has both headline scorings (``results.HEADLINE``), it trained and was scored on
-``protocol.paired_gpu``, and it has a gate for each extension it was trained with and no other.
-Otherwise nothing is written, and the error lists every problem found.
+Reads the sweep's folder (``--out``, default ``outputs/<tag>``), not wandb, since each extension's final gate
+is only in ``model.pt``. For each run, keyed as the results store is: its config, the command that trains it
+again, the GPU it trained and was scored on, its training, validation and scoring seconds, its weights'
+SHA-256 and its gates. Every run must be finished and consistent (config, weights, curve, scorings, GPU), or
+nothing is written and every problem is listed.
 """
 
 import argparse
@@ -61,9 +39,9 @@ def shown(path, parts=1):
     return "<outside the repo>/" + "/".join(path.parts[-parts:])
 
 def rerun_command(commit, regime, variant, seed, run, extra=()):
-    """The command that trains and scores a cell again. The driver scores the headline holdouts; each
-    scoring in ``extra`` (``holdout/fraction``, such as base's ``random/0.5``) is its own step, so the
-    rerun's folder holds the same scores files and ``diffusion.sweep --compare`` can match them."""
+    """The command that trains and scores a cell again, with a ``diffusion.score`` step for each scoring in
+    ``extra`` (such as base's ``random/0.5``), so ``diffusion.sweep --compare`` can match the folders.
+    """
     command = (f"git checkout {commit} && uv run python -m diffusion.sweep --tag rerun --out <another folder> "
                f"--regime {regime} --variants {variant} --seeds {seed}")
     for name in extra:
@@ -76,7 +54,7 @@ def entry(run_dir, regime, variant, seed, protocol, commit, holdouts=HEADLINE):
     """One run's manifest entry, read from its folder; raises ``ValueError`` listing everything wrong with it.
 
     ``holdouts`` are the scorings it must have (``holdout/fraction``): the headline two, or fewer for an
-    M8-1 ablation run, scored on the random holdout alone in two of its studies.
+    ablation run.
     """
     run_dir = Path(run_dir)
     needed = ("summary.json", "config.yaml", "curve.json", "model.pt")
@@ -174,7 +152,7 @@ def gpu_hours(found):
     return total / 3600
 
 def main(argv=None):
-    """The command line: write the paired sweep's run manifest from its folder (M7-1)."""
+    """The command line: write the paired sweep's run manifest from its folder."""
     parser = argparse.ArgumentParser(description="Write the paired sweep's run manifest from its folder (M7-1).")
     parser.add_argument("--tag", required=True, help="the sweep's tag, e.g. sweep")
     parser.add_argument("--out", type=Path, help="the sweep's folder (default outputs/<tag>)")

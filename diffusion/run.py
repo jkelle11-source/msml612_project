@@ -1,45 +1,17 @@
-"""Launch one training run from the config and a seed (M3-1).
+"""Launch one training run from the config and a seed.
 
     uv run python -m diffusion.run --seed 42
 
-Trains with ``diffusion.train.train``, scores the validation split every
-``validation.every_n_epochs`` epochs on the holdout its regime trains for (``train.regime``, M6-2:
-``EvalMasker``'s in the random regime, ``BlockEvalMasker``'s in the block-aware one), and writes everything to ``outputs/<run name>/``
-(git-ignored) as it goes, so a run that is stopped keeps what it has done:
+Trains with ``diffusion.train.train``, validates every ``validation.every_n_epochs`` epochs on the holdout its
+regime trains for, and writes to ``outputs/<run name>/`` as it goes: the resolved ``config.yaml`` (``--config``
+on it reruns the run), ``history.jsonl`` (every step), ``curve.json`` (every epoch, with the hashes of what
+each paired stream gave it), ``model.pt`` (the latest validated weights; the final ones once finished),
+``summary.json`` (health report, final val MAE, GPU, pairing hashes, the weights' SHA-256 and the wandb run)
+and ``checkpoint.pt`` for resuming. The same numbers stream to wandb (``--wandb`` picks the mode).
 
-- ``config.yaml``: the resolved config the run used. ``--config`` on it reruns the run.
-- ``history.jsonl``: one record per training step, ``{"epoch", "loss", "grad_norm", "lr"}``.
-- ``curve.json``: one row per epoch: mean loss, largest gradient norm, seconds, the SHA-256 of
-  what each paired stream gave the epoch (M6-2: its batches, its train masks, and its diffusion
-  draws), and val MAE/RMSE on the epochs that were scored.
-- ``model.pt``: the weights after the latest scored epoch. The last epoch is always scored, so a
-  finished run leaves its final weights here, the ones that are scored (PROJECT_PLAN §3.1).
-- ``summary.json``: the 500-step health report, the final val MAE, whether it is below
-  forward fill's, the GPU it trained on, its pairing hashes (M6-2: the starting weights of each
-  part, and each paired stream over the whole run), the SHA-256 of its final ``model.pt``
-  (``model_sha256``, which ``diffusion.score`` checks), and the run's path on wandb
-  (``entity/project/id``; null if untracked).
-- ``checkpoint.pt`` (M6-2): the model, optimizer and learning-rate schedule, the epoch, the number
-  of steps so far, the run's wandb path, and the device and GPU it was written on, rewritten whole
-  after every validated epoch but the last (see ``run``).
-
-The run refuses an output folder that is not empty, so two runs' files never mix; with
-``--overwrite`` it first deletes the files a run writes (``RUN_FILES``), and nothing else. With
-``--resume`` (M6-2) it continues the run in the folder from its checkpoint, on the same wandb run,
-and ends with the same files and numbers as a run that was never stopped; a folder with no usable
-checkpoint (none yet, one its ``history.jsonl`` and ``curve.json`` do not reach, or one written on
-another device or GPU) is started again.
-
-The same numbers stream to wandb as the run goes (M3-2), to the team and project in the
-config's ``tracking`` block, under the name ``run_name()`` gives: every step's loss, gradient
-norm and learning rate, every epoch's ``curve.json`` row, the config and output folder, and
-``summary.json`` as the run's summary. ``--wandb`` picks the mode (online, offline, disabled);
-without it wandb follows ``WANDB_MODE`` if that is set, else goes online, and so does ``run()``
-called from Python without ``wandb_mode``. ``--tag`` adds tags that say what a run is for.
-
-A paired run (``run(..., paired=True)`` or ``--paired``, the M6-2 harness's) starts only on the GPU
-the timing test picked, ``protocol.paired_gpu`` (PROJECT_PLAN §3.3), and not at all before one is
-picked.
+It refuses a folder that is not empty unless ``--overwrite``, which deletes only a run's own files.
+``--resume`` continues from the checkpoint and ends with the same files and numbers as an unbroken run. A
+paired run (``--paired``) starts only on ``protocol.paired_gpu``.
 """
 
 import argparse
@@ -67,17 +39,14 @@ OUTPUTS = ROOT / "outputs"
 RUN_FILES = ("config.yaml", "history.jsonl", "curve.json", "model.pt", "summary.json", "checkpoint.pt")
 CHECKPOINT_TEMP = "checkpoint.pt.tmp"       # written, then renamed: a session lost mid-save leaves the last one whole
 
-# Where runs are logged (M3-2). Not part of a run: read from the repo's config, and left out
-# of a run's saved config and its wandb config, so every saved config reruns the same way.
+# Where runs are logged: read from the repo's config, never saved with a run.
 TRACKING = yaml.safe_load(CONFIG_PATH.read_text())["tracking"]
-# The config blocks that are not part of a run, so are left out of its saved and wandb config: where
-# runs are logged, and which runs diffusion.sweep launches (M6-2), which may grow (M8-4's ext1blind)
-# without changing a run already trained.
+# Config blocks left out of a run's saved and wandb config: they say where runs are logged and which
+# runs the sweep launches, not what one trains.
 NOT_A_RUN = ("tracking", "sweep")
 
-# Health-report thresholds (ours, M3-1). A spike is a step whose gradient norm is this many
-# times the median over the steps checked; an explosion is the last tenth of those steps
-# sitting that far above the median, i.e. a spike training never comes back from.
+# Health report: a spike is a gradient norm this many times the median over the steps checked; an
+# explosion is the last tenth of those steps sitting that far above it.
 SPIKE_FACTOR = 10.0
 COLLAPSE_LOSS = 1.0e-3      # noise-prediction MSE this low means the targets are being leaked or skipped
 
@@ -92,10 +61,10 @@ def gpu_name(device):
     return torch.cuda.get_device_name(torch.device(device)) if str(device).startswith("cuda") else None
 
 def require_paired_gpu(protocol, device):
-    """Refuse a paired run on any GPU but ``protocol.paired_gpu`` (PROJECT_PLAN §3.3, M6-2).
+    """Refuse a paired run on any GPU but ``protocol.paired_gpu`` (PROJECT_PLAN §3.3).
 
-    Shared seeds pair two runs only on one kind of GPU: on another, float rounding differs from the
-    first optimizer step. Raises ``RuntimeError``, also while the timing test has not picked one.
+    Shared seeds pair two runs only on one kind of GPU: on another, float rounding differs from the first
+    optimizer step. Raises ``RuntimeError``.
     """
     wanted, found = protocol.get("paired_gpu"), gpu_name(device)
     if wanted is None:
@@ -105,11 +74,11 @@ def require_paired_gpu(protocol, device):
         raise RuntimeError(f"a paired run goes on a {wanted}, not on {found or device}: "
                            f"wait for a {wanted}, never take another GPU (README, Environment)")
 
-# Extension encoders, as models.build_model attaches them; every other weight is shared by all
-# four variants, so starts the same in each at a seed (README, Random streams).
+# Extension encoders, as models.build_model attaches them; every other weight is shared by all four
+# variants and starts the same in each at a seed.
 ENCODERS = ("mask_encoder", "time_encoder")
-# The streams a seed's variants share, each hashed as training draws from it (M6-2): the batches in
-# their order, the train masks, and the diffusion timesteps and noise (PROJECT_PLAN §3.3).
+# The streams a seed's variants share, each hashed as training draws from it: the batches in their
+# order, the train masks, and the diffusion timesteps and noise.
 PAIRED_STREAMS = ("data_order", "train_mask", "diffusion")
 
 def weight_hashes(state_dict):
@@ -126,12 +95,8 @@ def chain_sha256(digests):
     """One SHA-256 over a run's per-epoch digests, in order: a whole stream as one value."""
     return hashlib.sha256("".join(digests).encode()).hexdigest()
 
-# The variants (M6-1): each one's extension toggles in model:, every one written on or off, so
-# setting a variant never depends on what the config held before. This table is the only place
-# a variant is defined: with_variant() and --variant set it, VARIANT_FLAGS gives the toggle flags
-# that switch on the same ones, and variant_name() reads it back. It lists every variant a run can
-# be, not the sweep: the harness (M6-2) names the variants it trains, so a variant added here
-# (M6-3's ext1blind, §4.1's control, trained only if M8-4 is triggered) is not swept by being added.
+# Each variant's extension toggles, all written on or off. The only place a variant is defined:
+# with_variant() and --variant set it, VARIANT_FLAGS gives its flags, variant_name() reads it back.
 VARIANTS = {
     "base": {"use_mask_embedding": False, "use_time_encoding": False, "mask_embedding_blind": False},
     "ext1": {"use_mask_embedding": True, "use_time_encoding": False, "mask_embedding_blind": False},
@@ -139,8 +104,7 @@ VARIANTS = {
     "ext1+2": {"use_mask_embedding": True, "use_time_encoding": True, "mask_embedding_blind": False},
     "ext1blind": {"use_mask_embedding": True, "use_time_encoding": False, "mask_embedding_blind": True},
 }
-# The toggle flags of each variant, for a config whose toggles are all off (the repo's). They only
-# switch toggles on; --variant also switches them off.
+# Each variant's toggle flags, for a config with every toggle off; --variant also switches them off.
 VARIANT_FLAGS = {name: [f"--{toggle}" for toggle, on in toggles.items() if on]
                  for name, toggles in VARIANTS.items()}
 
@@ -153,7 +117,7 @@ def with_variant(config, name):
 def variant_name(config):
     """``base``, ``ext1``, ``ext2``, ``ext1+2`` or ``ext1blind``, from the extension toggles (``VARIANTS``).
 
-    A toggle a config does not have is off: a config saved before M6-3 has no ``mask_embedding_blind``.
+    A toggle a config lacks is off (older configs have no ``mask_embedding_blind``).
     """
     toggles = {toggle: bool(config["model"].get(toggle, False)) for toggle in VARIANTS["base"]}
     for name, variant in VARIANTS.items():
@@ -162,7 +126,7 @@ def variant_name(config):
     raise ValueError(f"the extension toggles {toggles} are none of the variants {list(VARIANTS)}")
 
 def run_name(config, seed):
-    """``<variant>_<regime>_seed<seed>``, e.g. ``base_random_seed42``: the run's name on wandb (M3-2)."""
+    """``<variant>_<regime>_seed<seed>``, e.g. ``base_random_seed42``: the run's name on wandb."""
     return f"{variant_name(config)}_{regime_name(config)}_seed{seed}"
 
 def validation_masker(config):
@@ -176,7 +140,7 @@ def validation_masker(config):
     return EvalMasker(protocol["eval_masker_seed"], protocol["eval_holdout_fraction"], grid)
 
 def forward_fill_val_mae(path=BASELINES_PATH):
-    """Forward fill's 10% validation MAE from the recorded baselines (M2-3): M3-1's bar."""
+    """Forward fill's 10% validation MAE from the recorded baselines: the bar for a run's val MAE."""
     if not Path(path).exists():
         return None
     return json.loads(Path(path).read_text())["random"]["fractions"]["0.1"]["val"]["forward_fill"]["mae"]
@@ -194,12 +158,11 @@ def validate(model, dataset, sampler, masker, split="val"):
     return {"mae": masked_mae(guess, values, target), "rmse": masked_rmse(guess, values, target)}
 
 def health_report(history, n_steps=500):
-    """Optimisation health over the first ``n_steps`` steps (M3-1 Definition of Done).
+    """Optimisation health over the first ``n_steps`` steps.
 
-    Healthy means every loss and gradient norm is finite, the loss over the last tenth of the
-    steps is below the first tenth (it is learning), it has not collapsed toward zero, and the
-    gradient norm has not exploded (see ``SPIKE_FACTOR``). Isolated spikes are listed, not
-    failed: the known bad values in Set A (README, Dataset) produce some.
+    Healthy means every loss and gradient norm is finite, the loss over the last tenth of the steps is below the
+    first tenth, it has not collapsed toward zero, and the gradient norm has not exploded (see ``SPIKE_FACTOR``).
+    Isolated spikes are listed, not failed: Set A's known bad values produce some.
     """
     steps = history[:n_steps]
     loss = np.array([r["loss"] for r in steps], dtype=np.float64)
@@ -241,15 +204,10 @@ def history_records(path):
 def resume_point(out_dir, config, device, log=print):
     """``(checkpoint, history, curve)`` to resume the unfinished run in ``out_dir`` from; None to start it again.
 
-    ``history`` and ``curve`` are its ``history.jsonl`` records and ``curve.json`` rows up to the
-    checkpoint's epoch; anything later is redone. None if it has no checkpoint yet; if the checkpoint
-    was written on another device or GPU than ``device`` (review of #58: float rounding differs from
-    one to another, so a run trained on two is neither one never stopped nor paired, yet its summary
-    would name only the last); or if those files do not reach the checkpoint: Google Drive uploads
-    each file in the background, so a session lost on it can leave a newer ``checkpoint.pt`` than
-    them, and a run resumed from it would lack the steps and epochs in between (review of #57).
-    Starting again is always right. Refuses a finished run (nothing to resume) and a run whose saved
-    config is not ``config``: resuming with another config would end as neither run.
+    ``history`` and ``curve`` are its records up to the checkpoint's epoch. None if there is no checkpoint yet,
+    if it was written on another device or GPU (float rounding differs between them), or if ``history.jsonl``
+    and ``curve.json`` do not reach it (Google Drive can upload a newer checkpoint than them). Refuses a
+    finished run, and a run saved with another config.
     """
     if (out_dir / "summary.json").exists():
         raise FileExistsError(f"{out_dir} holds a finished run: there is nothing to resume")
@@ -280,23 +238,13 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
         resume=False):
     """Train one model and score it on the validation split as it goes; returns ``(model, summary)``.
 
-    ``out_dir`` must be empty or new. With ``overwrite`` an earlier run's files are deleted first,
-    so a run that stops early cannot leave them next to its own. With ``resume`` (M6-2) the
-    unfinished run in ``out_dir`` goes on from its checkpoint, on the same wandb run, keeping its
-    earlier steps and epochs (each stream's hash chain is rebuilt from them), and ends with the same
-    files and numbers as a run that was never stopped; with no usable checkpoint (``resume_point``),
-    the run starts again. The checkpoint is written after every validated epoch, when ``model.pt``
-    is too, but not after the last: the summary follows the last, so a run stopped between the two
-    redoes its last ``validation.every_n_epochs`` epochs, and the final ``model.pt`` whose hash the
-    summary records is always one written in the same session (review of #57). ``wandb_mode`` is passed to
-    ``wandb.init``: ``"online"``, ``"offline"``, ``"disabled"``, or ``None`` (the default) to let
-    ``WANDB_MODE`` decide, as the command line does, so a harness looping over ``run()`` is
-    tracked unless told otherwise. ``tags`` are added to the wandb run's variant, regime and seed.
-    Nothing is written to ``out_dir`` until wandb has started, so a run that cannot start (no
-    wandb login) can simply be run again. With ``paired`` (a sweep run, M6-2) it refuses to start,
-    before writing or sending anything, on any GPU but ``protocol.paired_gpu``. A config whose
-    toggles are none of the ``VARIANTS`` (``mask_embedding_blind`` without Ext 1, M6-3) or whose
-    ``train.regime`` is none of the ``REGIMES`` is refused first, before ``overwrite`` deletes anything.
+    ``out_dir`` must be empty or new; ``overwrite`` deletes an earlier run's files first. With ``resume`` the
+    unfinished run in ``out_dir`` continues from its checkpoint, on the same wandb run, and ends with the same
+    files and numbers as an unbroken run. The checkpoint is written with ``model.pt`` after every validated
+    epoch but the last, so the final weights the summary hashes are always this session's. ``wandb_mode`` goes
+    to ``wandb.init`` (None lets ``WANDB_MODE`` decide), and ``tags`` are added to the run's. With ``paired`` it
+    refuses any GPU but ``protocol.paired_gpu``. Invalid toggles or regimes are refused before anything is
+    deleted.
     """
     variant = variant_name(config)                  # raises ValueError for toggles that are no variant
     regime = regime_name(config)                    # ... and for a regime that is none of REGIMES
@@ -318,12 +266,12 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
     epochs, bar = config["train"]["epochs"], forward_fill_val_mae()
     clock = {"start": time.time()}
 
-    def validated(epoch):                       # every every_n_epochs epochs, and the last
+    def validated(epoch):
         """Whether ``epoch`` gets a validation pass: every ``every_n_epochs`` epochs, and the last."""
         return (epoch + 1) % validation["every_n_epochs"] == 0 or epoch + 1 == epochs
 
-    # Pairing hashes (M6-2): the starting weights, then what each paired stream gives every epoch as
-    # training draws it, so diffusion.results can check a seed's variants were given the same.
+    # Pairing hashes: the starting weights, then what each paired stream gives every epoch, so
+    # diffusion.results can check that a seed's variants were given the same.
     init, epoch_streams = {}, {}
     same_wandb_run = {} if checkpoint is None or checkpoint["wandb_run"] is None else \
         {"id": checkpoint["wandb_run"].split("/")[-1], "resume": "must"}
@@ -334,14 +282,12 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
                                  "gpu": gpu_name(device), "out_dir": str(out_dir.resolve())},
                          **same_wandb_run)
 
-    def on_start(weights):                                      # as built, before any update
+    def on_start(weights):
         """Record the weights' hashes as built, before any update."""
         init.update(weight_hashes(weights))
 
     def on_batch(epoch, values, mask, cond_mask, diffusion_state):
-        """Fold one batch's data order, training mask and diffusion-generator state into the epoch's
-        hashes.
-        """
+        """Fold one batch's data order, training mask and diffusion-generator state into the epoch's hashes."""
         if not epoch_streams:
             epoch_streams.update({stream: hashlib.sha256() for stream in PAIRED_STREAMS})
         epoch_streams["data_order"].update(values.numpy().tobytes())
@@ -389,8 +335,8 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
 
     def on_checkpoint(state):                       # after on_epoch_end, so the files hold the epoch too
         """Save a resumable checkpoint after a validated epoch (never after the last)."""
-        # Only after a validated epoch, with model.pt (a tenth of the Drive uploads of every epoch), and
-        # never after the last (see the docstring). steps: how far history.jsonl must reach to resume.
+        # Only after a validated epoch, with model.pt, and never after the last; steps is how far
+        # history.jsonl must reach to resume.
         if not validated(state["epoch"]) or state["epoch"] + 1 == epochs:
             return
         torch.save({**state, "steps": len(history), "wandb_run": None if tracker.disabled else tracker.path,
@@ -424,12 +370,12 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
                            "n_samples": validation["n_samples"], "batch_size": validation["batch_size"]},
             "health": health_report(history),
             "final_val_mae": final["val_mae"],
-            # The final weights, as this session wrote them: diffusion.score refuses a model.pt that is not
-            # them, e.g. an earlier epoch's that Google Drive kept when a session was lost (review of #57).
+            # The final weights as this session wrote them: diffusion.score refuses any other model.pt, such
+            # as an earlier epoch's that Google Drive kept when a session was lost.
             "model_sha256": hashlib.sha256((out_dir / "model.pt").read_bytes()).hexdigest(),
             "forward_fill_val_mae": bar,
             "below_forward_fill": None if bar is None else final["val_mae"] < bar,
-            # entity/project/id on wandb, so a later step (the gate's test scoring, M4-1) can find the run
+            # entity/project/id on wandb, so test scoring can find the run
             "wandb_run": None if tracker.disabled else tracker.path,
         }
         (out_dir / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
@@ -437,7 +383,7 @@ def run(config, dataset, seed, device, out_dir, log=print, overwrite=False, wand
     return model, summary
 
 def main(argv=None):
-    """The command line: train one CSDI variant from the config and a seed (M3-1)."""
+    """The command line: train one CSDI variant from the config and a seed."""
     parser = argparse.ArgumentParser(description="Train one CSDI variant from the config and a seed (M3-1).")
     parser.add_argument("--seed", type=int, required=True, help="run seed, e.g. 42 (protocol.run_seeds)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)

@@ -1,41 +1,14 @@
-"""The paired sweep's driver (M6-2): trains and scores every cell, and goes on where a session stopped.
+"""Train and score every cell of the paired sweep, resuming where a session stopped.
 
-    uv run python -m diffusion.sweep --tag dry-run --epochs 20 --seeds 42 43 --out <a folder on Google Drive>
-    uv run python -m diffusion.sweep --tag sweep --out <a folder on Google Drive>
+    uv run python -m diffusion.sweep --tag dry-run --epochs 20 --seeds 42 43 --out <folder>
+    uv run python -m diffusion.sweep --tag sweep --out <folder>
 
-A cell is a regime, a variant and a seed. The config's ``sweep`` block names each regime's variants
-(the random regime's four, the block-aware regime's base and Ext 1), and the seeds are
-``protocol.run_seeds`` (42-46): 30 cells. They run regime by regime in that order, then seed by
-seed, so a sweep cut short leaves whole seeds behind it, and the block-aware runs come after the 20
-headline ones (PROJECT_PLAN §8). ``--regime``, ``--variants`` and ``--seeds`` run some of them;
-``--variants`` alone runs each variant in the regimes that plan it, and with ``--regime`` takes any
-variant, e.g. ``--regime block-aware --variants ext1blind --seeds 42 43 44`` for M8-4.
-
-Each cell, in ``<out>/<run name>`` (e.g. ``<out>/ext1_block-aware_seed42``):
-
-1. is trained with ``diffusion.run.run(..., paired=True, resume=True)``, tagged with ``--tag``. A run
-   that a lost session stopped goes on from its last epoch; a finished one (``summary.json``) is kept,
-   once its saved config is checked to be the cell's and, in a paired sweep, its GPU the paired one;
-2. has its pairing hashes checked against those of the regime's other variants at its seed already
-   in ``<out>`` (``diffusion.results.unpaired``), so the sweep stops at the first cell that unpairs,
-   not when the store is written after the last;
-3. is scored on test under each of ``sweep.holdouts`` (``--holdouts``) with
-   ``diffusion.score.score(..., paired=True)``, unless ``<out>`` already holds a scoring of its final
-   weights done the frozen way (the protocol's sampler, holdout and TF32, on the paired GPU) with its
-   median imputation beside it (``span_mae`` reads it), and each scoring is added to its wandb summary
-   (``attach_to_wandb``), where the results store reads it.
-
-So the same command, run again in a new session, finishes what the last one started. On Colab, put
-``<out>`` on Google Drive: a session's own disk goes with it. ``<out>/sweep.json`` records the tag
-and git commit the folder was started with, and another is refused: the store refuses a regime
-trained from two commits. A paired sweep also refuses code with changes its commit does not hold
-(``uncommitted``), since the commit is all the store checks. Every run trains and is scored on
-``protocol.paired_gpu``; ``--unpaired`` lifts that and the commit check, for a check on another
-machine (the store refuses its runs).
-
-``--compare OTHER`` trains nothing: it checks that each cell finished in both ``<out>`` and
-``OTHER`` left the same numbers in each (``reproduces``), for M6-2's rerun check: cells rerun into
-another folder under another tag (``rerun``, since the store refuses two runs in one cell).
+A cell is a regime, a variant and a seed: 30 in all, run regime by regime, then seed by seed. Each cell is
+trained in ``<out>/<run name>``, checked for pairing against the other variants at its seed, and scored on
+test under each holdout. Finished work is kept, so the same command run again finishes what a lost session
+started (on Colab, put ``<out>`` on Google Drive). A paired sweep refuses any GPU but ``protocol.paired_gpu``
+and uncommitted code; ``--unpaired`` lifts both. ``--compare OTHER`` trains nothing: it checks that each cell
+finished in both folders left the same numbers.
 """
 
 import argparse
@@ -57,10 +30,8 @@ from diffusion.train import REGIMES
 def cells(config, regimes=None, variants=None, seeds=None):
     """``[(regime, variant, seed), ...]`` in the order the sweep runs them: regime, then seed, then variant.
 
-    By default every regime in ``sweep.regimes`` with its variants, at every seed in
-    ``protocol.run_seeds``; ``regimes``, ``variants`` and ``seeds`` narrow it. ``variants`` alone keeps
-    each to the regimes that plan it (review of #58: ``ext2`` is never trained block-aware unasked);
-    with ``regimes`` it may name a variant they do not list (M8-4's ``ext1blind``).
+    By default every planned cell at every seed in ``protocol.run_seeds``; ``regimes``, ``variants`` and ``seeds``
+    narrow it. ``variants`` alone keeps each to the regimes that plan it; with ``regimes`` it may name any variant.
     """
     plan = config["sweep"]["regimes"]
     for regime in regimes or ():
@@ -75,7 +46,7 @@ def cells(config, regimes=None, variants=None, seeds=None):
             raise ValueError(f"no regime in sweep.regimes plans {variant!r}: name its regime")
     seeds = seeds or config["protocol"]["run_seeds"]
 
-    def chosen(regime):                                         # the regime's variants to run
+    def chosen(regime):
         """The variants of ``regime`` to run: all the plan's, or those asked for."""
         if variants is None:
             return plan[regime]
@@ -129,11 +100,8 @@ def claim(out, tag):
 def final_scoring(run_dir, holdout, fraction, protocol, paired):
     """``run_dir``'s test scoring of ``holdout`` if it is one to keep; else None, to score it again.
 
-    One to keep scored the run's final weights the frozen way: with ``protocol``'s sampler, holdout
-    and TF32 setting and, in a paired sweep, on ``protocol.paired_gpu``, as the results store checks,
-    so a scoring by hand (another GPU, a quick sampler) is done again rather than kept for the store
-    to refuse (review of #58). And its median imputation is beside it: ``span_mae`` reads it, and
-    Google Drive may have kept one without the other when a session was lost.
+    One to keep scored the run's final weights the frozen way (``protocol``'s sampler, holdout and TF32, and in a
+    paired sweep its GPU), with its median imputation beside it: Google Drive may keep one without the other.
     """
     name = scores_name("test", holdout, fraction)
     path = run_dir / f"scores_{name}.json"
@@ -165,10 +133,8 @@ def sweep(config, dataset, out, tag, device, todo, holdouts, epochs=None, paired
           config_path=CONFIG_PATH, tags=(), log=print):
     """Train and score every cell in ``todo`` (``cells()``) in ``out``; returns their run folders.
 
-    ``holdouts`` are scored at ``protocol.eval_holdout_fraction``, under ``config_path``'s frozen
-    protocol. ``tags`` are wandb tags each run gets besides ``tag`` (M8-1's study and value), which
-    ``<out>/sweep.json`` does not record. See the module docstring for what is done, skipped, checked
-    and refused.
+    ``holdouts`` are scored at ``protocol.eval_holdout_fraction``; ``tags`` are extra wandb tags for each run
+    (the ablation's study and value).
     """
     if paired:                                                  # both before anything is written
         require_paired_gpu(config["protocol"], device)
@@ -196,7 +162,7 @@ def sweep(config, dataset, out, tag, device, todo, holdouts, epochs=None, paired
                 raise ValueError(f"{run_dir} holds a run trained with another config than the cell's "
                                  "(another --epochs?): give another folder")
             trained_on, wanted = json.loads((run_dir / "summary.json").read_text())["gpu"], cell["protocol"]["paired_gpu"]
-            if paired and trained_on != wanted:                 # an --unpaired session's (review of #58)
+            if paired and trained_on != wanted:                 # an --unpaired session's
                 raise ValueError(f"{run_dir} holds a run trained on {trained_on or 'no GPU'}, not on the paired "
                                  f"{wanted} (an --unpaired session's?): move it out of {out}, and the sweep trains "
                                  "the cell again")
@@ -255,9 +221,7 @@ def compare(out, other, config, todo, log=print):
     return found
 
 def main(argv=None):
-    """The command line: train and score the paired sweep's cells, going on where a session stopped
-    (M6-2).
-    """
+    """The command line: train and score the paired sweep's cells, resuming where a session stopped."""
     parser = argparse.ArgumentParser(description="Train and score the paired sweep's cells, going on where a "
                                                  "session stopped (M6-2).")
     parser.add_argument("--tag", help="the wandb tag the results store collects the runs by, e.g. dry-run or "
@@ -305,7 +269,7 @@ def main(argv=None):
     sweep(config, load_dataset(args.dataset), out, args.tag, device, todo, args.holdouts or config["sweep"]["holdouts"],
           args.epochs, paired=not args.unpaired, wandb_mode=args.wandb, config_path=args.config,
           log=lambda line: print(line, flush=True))
-    if args.unpaired:                       # the results store refuses unpaired runs (M10-1 review)
+    if args.unpaired:                       # the results store refuses unpaired runs
         print(f"done: each run's test scores are in {out}/<run>/scores_test_<holdout>_<fraction>.json; the results "
               f"store takes paired runs only", flush=True)
         return

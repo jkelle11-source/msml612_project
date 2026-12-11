@@ -1,14 +1,10 @@
-"""The final report's forest plot of the headline contrasts, from ``results/headline.json`` (M7-2).
+"""The report's forest plot of the headline contrasts, from ``results/headline.json``.
 
     uv run --group plots python -m diffusion.headline_plot     # results/headline_forest.png and .pdf
 
-Needs only matplotlib, which the optional ``plots`` dependency group adds, as for
-``diffusion.per_variable_plot``. One row per contrast in the report's Table 2, in its order: the three
-main effects (random regime, random holdout), Ext 1's block contrast (block-aware regime, block
-holdout: its primary test, PROJECT_PLAN §4.1) and Ext 2 on heart rate and on SysABP (its primary
-regime, §4.2). Each row is the paired Δ vs. base (negative is a gain), with a thick bar for ± SE and a
-thin one for the 95% CI; the marker is filled when Δ ± SE clears 0, the verdict rule (§3.5). The
-dashed line is the gain of 0.01 that §6 targeted. Drawn at print size, one column of the report wide.
+One row per contrast of the report's Table 2: each paired Δ vs. base (negative is a gain) with a thick bar
+for ± SE and a thin one for the 95% CI, the marker filled when Δ ± SE clears 0. The dashed line is the
+targeted gain of 0.01 (PROJECT_PLAN §6).
 """
 
 import argparse
@@ -19,7 +15,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "results"
 RECORD = RESULTS / "headline.json"
 OUT = RESULTS / "headline_forest"
 TARGET = -0.01                                             # §6's targeted gain, the dashed line
-SERIES, INK, MUTED, GRID = "#2a78d6", "#1f1f1e", "#5f5e59", "#e6e5e0"   # the house style (per_variable_plot)
+SERIES, INK, MUTED, GRID = "#2a78d6", "#1f1f1e", "#5f5e59", "#e6e5e0"   # the other figures' colours
 
 # (label, name, regime, holdout): the report's Table 2 rows, matched in headline.json's contrasts
 ROWS = (

@@ -44,7 +44,6 @@ def noised():
         model(batch, is_train=0, generator=torch.Generator().manual_seed(0))   # validation loss: every t once
     return model, model.diffmodel.seen
 
-# --- the schedule ------------------------------------------------------------------------
 
 def test_schedule_is_the_quad_schedule_from_the_config(noised):
     model, _ = noised
@@ -58,7 +57,6 @@ def test_schedule_is_the_quad_schedule_from_the_config(noised):
     # alpha_torch is the float32 copy the noising actually multiplies by.
     np.testing.assert_allclose(model.alpha_torch.flatten().numpy(), alpha_bar, rtol=1e-6)
 
-# --- the noising -------------------------------------------------------------------------
 
 def test_every_diffusion_step_is_noised_once_in_order(noised):
     _, seen = noised
