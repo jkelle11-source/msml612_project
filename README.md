@@ -81,9 +81,11 @@ uv run python -m data.physionet
 uv run --group plots pytest -q              # 995 tests, about 6.5 min on an Apple M4 Pro
 ```
 
-Without Set A, the tests that need it skip themselves, and without `--group plots`, so do the five that
-draw figures. [Reproducing the results](#reproducing-the-results) rebuilds every table and figure and
-says how to retrain each model.
+A test skips itself when something it needs is missing: Set A or the built dataset; a GPU, CUDA or Apple's
+MPS, for the device checks; the sweep's run folders in `outputs/sweep` (public on Google Drive: see
+[Reproducing the results](#reproducing-the-results)); or matplotlib, which `--group plots` adds, for the six
+that draw figures. With all four, all 995 pass. [Reproducing the results](#reproducing-the-results) also
+rebuilds every table and figure and says how to retrain each model.
 
 ---
 
