@@ -69,7 +69,6 @@ def other_masks(inputs):
     return [inputs["cond_mask"], torch.zeros_like(inputs["mask"]), inputs["mask"],
             TrainMasker(43)(inputs["mask"])[0], flipped]
 
-# --- the toggle and its name ------------------------------------------------------------
 
 def test_ext1blind_is_ext1_with_the_blind_toggle_on():
     config = with_variant(CONFIG, "ext1blind")
@@ -94,8 +93,8 @@ def test_blind_without_ext1_is_refused(small_dataset, tmp_path):
     assert not (tmp_path / "run").exists()                          # refused before anything ran
 
 def test_run_refuses_a_config_that_is_no_variant_before_touching_its_folder(small_dataset, tmp_path):
-    # Before M6-3 every toggle combination was a variant; blind without Ext 1 is not. run() must
-    # refuse it before --overwrite deletes an earlier run's files, not after.
+    # Blind without Ext 1 is no variant: run() must refuse it before --overwrite deletes an earlier
+    # run's files, not after.
     config = with_variant(CONFIG, "base")
     config["model"]["mask_embedding_blind"] = True
     out = tmp_path / "base_random_seed42"
@@ -113,7 +112,6 @@ def test_a_config_saved_before_the_toggle_is_not_blind():
     RunStreams(42).seed_model_init()
     assert build_model(config, "cpu").mask_encoder.blind is False
 
-# --- mask_emb carries no mask information ---------------------------------------------------
 
 @pytest.mark.parametrize("path", ["training", "validation", "sampler"])
 def test_blind_mask_emb_is_identical_for_any_two_conditioning_masks(inputs, path):
@@ -175,7 +173,6 @@ def test_blind_reaches_the_denoiser_once_per_call_on_every_path(inputs):
     # fast path, which rounds differently. Each path's is exactly mask-independent (above).
     assert all(torch.allclose(received[0], r, atol=1e-5) for r in received)
 
-# --- the weights: Ext 1's, at every seed -----------------------------------------------------
 
 @pytest.mark.parametrize("seed", [42, 43])
 def test_blind_starts_from_ext1s_weights_at_a_seed(seed):
@@ -193,11 +190,10 @@ def test_blind_trains_differently_from_ext1_once_the_gate_opens(small_dataset):
     # Steps 1 and 2: the gate is still 0, so mask_emb is 0 in both; from step 3 Ext 1 sees the mask.
     assert ext1[:2] == blind[:2] and ext1[2:] != blind[2:]
 
-# --- with the toggle off, Ext 1 is unchanged --------------------------------------------------
 
 # Ext 1 at seed 42 on the 40 fake patients, on CPU, at width 16 with 2 layers and 10 diffusion steps:
-# 2 epochs (8 steps), then 2 frozen-noise draws on the 4 val patients, as tests/test_variants.py's
-# gate test. Worked out at 6b8a298, the commit before M6-3 added the toggle, in a copy of it.
+# 2 epochs (8 steps), then 2 frozen-noise draws on the 4 val patients; recorded at 6b8a298, before the
+# toggle existed.
 EXT1_LOSSES = [1.0110571384429932, 1.0674759149551392, 1.10837984085083, 0.9676856994628906,
                1.0219664573669434, 1.1218671798706055, 1.0354413986206055, 1.0149375200271606]
 EXT1_GRAD_NORMS = [1.9175783395767212, 1.8134101629257202, 2.10922908782959, 2.7648398876190186,
@@ -225,7 +221,6 @@ def test_ext1_computes_what_it_did_before_the_toggle(small_dataset):
     assert np.abs(samples.astype(np.float64)).sum() == pytest.approx(EXT1_SAMPLE_ABS_SUM, rel=1e-4)
     assert masked_mae(median_imputation(samples), values, target) == pytest.approx(EXT1_VAL_MAE, rel=1e-4)
 
-# --- end to end: diffusion.run, then diffusion.score on the block and off-grid holdouts -------
 
 @pytest.fixture(scope="module")
 def blind_run(small_dataset, tmp_path_factory):

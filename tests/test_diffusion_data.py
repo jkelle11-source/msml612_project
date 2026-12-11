@@ -20,7 +20,6 @@ def patient_of_each_row(dataset, values):
     assert (matches.sum(1) == 1).all(), "a row matches no patient, or several"
     return matches.int().argmax(1)
 
-# --- train_loader ------------------------------------------------------------------------
 
 def test_one_pass_yields_every_training_patient_once_and_nothing_else(small_dataset):
     values, _ = rows_of(train_loader(small_dataset, 8, torch.Generator().manual_seed(0)))
@@ -52,7 +51,6 @@ def test_order_is_a_function_of_run_seed_and_epoch(small_dataset):
     assert torch.equal(order(0), order(0))
     assert not torch.equal(order(0), order(1))
 
-# --- to_batch ----------------------------------------------------------------------------
 
 def test_batch_holds_exactly_upstreams_four_keys():
     values, mask, cond_mask = torch.randn(3, T, D), torch.ones(3, T, D), torch.zeros(3, T, D)

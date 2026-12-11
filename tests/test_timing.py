@@ -1,4 +1,4 @@
-"""The GPU timing test (M6-2): the estimate against a hand count, and a timing run end to end."""
+"""The GPU timing test: the estimate against a hand count, and a timing run end to end."""
 import copy
 import json
 import math
@@ -13,7 +13,6 @@ from diffusion.timing import estimate_hours, main, n_validations, record_name, t
 from diffusion.train import use_tf32
 from eval import EvalSampler
 
-# --- the estimate -----------------------------------------------------------------------
 
 def test_a_run_validates_every_nth_epoch_and_on_the_last():
     assert [n_validations(e, 10) for e in (200, 20, 25, 2)] == [20, 2, 3, 1]
@@ -43,7 +42,6 @@ def test_the_estimate_costs_the_cells_it_is_given():
     assert estimate_hours(TIMINGS, cells, epochs=200, every=10, n_seeds=3, n_batches=50, robustness_passes=0) \
         == pytest.approx((3 * 5_400 + 3 * 6_900) / 3600)                           # 10.25 h
 
-# --- a timing run -----------------------------------------------------------------------
 
 def tiny():
     """The repo's config with a model, validation and sampler small enough for the 40 fake patients."""
@@ -115,7 +113,6 @@ def test_with_tf32_the_runs_and_the_scoring_batches_are_timed_with_it_on(small_d
     for variant in ("base", "ext1+2"):
         assert yaml.safe_load((tmp_path / "runs" / variant / "config.yaml").read_text())["protocol"]["tf32"] is True
 
-# --- the record -------------------------------------------------------------------------
 
 @pytest.mark.parametrize("gpu, device, tf32, name", [("Tesla T4", "cuda", False, "tesla_t4"),
                                                      ("NVIDIA A100-SXM4-40GB", "cuda", True, "nvidia_a100_sxm4_40gb_tf32"),

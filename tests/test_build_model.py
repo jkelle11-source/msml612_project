@@ -17,7 +17,6 @@ def config() -> dict:
 def heads(model):
     return model.diffmodel.residual_layers[0].time_layer.layers[0].self_attn.num_heads
 
-# --- config.yaml -> upstream's config dict ----------------------------------------------
 
 def test_defaults_are_upstreams_published_physionet_values(config):
     assert config_to_dict(config) == csdi_config("external")
@@ -31,7 +30,6 @@ def test_converting_leaves_the_loaded_config_unchanged(config):
     config_to_dict(config)
     assert config == before
 
-# --- build_model ------------------------------------------------------------------------
 
 def test_built_model_uses_the_config_values(config):
     config["model"]["n_heads"] = 4
@@ -52,7 +50,6 @@ def test_building_leaves_the_loaded_config_unchanged(config):
     assert config == before
 
 def test_every_toggle_combination_builds(config):
-    # Both extensions exist since M5-2 (tests/test_missingness_encoder.py, tests/test_time_encoding.py).
     for ext1, ext2 in ((False, False), (True, False), (False, True), (True, True)):
         config["model"].update(use_mask_embedding=ext1, use_time_encoding=ext2)
         model = build_model(config, "cpu")
@@ -66,7 +63,7 @@ def test_ext1s_encoder_depth_comes_from_model_mask_encoder_layers(config):
         assert len(encoder.temporal) == len(encoder.feature) == depth
 
 def test_a_config_saved_before_the_depth_key_builds_the_depth_it_trained_with(config):
-    # The sweep's runs (M7-1) are scored and rebuilt from their saved config.yaml, which has no such key.
+    # the sweep's runs are rebuilt from their saved config.yaml, which has no such key
     config["model"].update(use_mask_embedding=True, use_time_encoding=True)
     old = copy.deepcopy(config)
     del old["model"]["mask_encoder_layers"]

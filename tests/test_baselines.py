@@ -27,7 +27,6 @@ def score_mean_imputation(dataset, idx):
     _, target = EvalMasker.from_config()(mask, dataset["record_ids"][idx])
     return masked_mae(mean_imputation(values), values, target), values, target
 
-# --- D1: mean imputation ----------------------------------------------------------------
 
 def test_mean_imputation_is_a_zero_grid_of_the_same_shape():
     values, _ = random_values()
@@ -95,7 +94,6 @@ def test_mean_imputation_on_set_a_test_split(set_a):
     mae, _, _ = score_mean_imputation(set_a, set_a["test_idx"])
     assert mae == pytest.approx(0.7053, abs=5e-5)                          # pinned: no randomness involved
 
-# --- D2: forward fill -------------------------------------------------------------------
 
 def score_forward_fill(dataset, idx):
     mask, values = dataset["mask"][idx], dataset["values"][idx]
@@ -190,7 +188,6 @@ def test_forward_fill_on_set_a_test_split(set_a):
     assert mae == pytest.approx(0.4487, abs=5e-5)                          # pinned: no randomness involved
     assert mae < score_mean_imputation(set_a, set_a["test_idx"])[0]        # it beats the floor
 
-# --- D3: what the baselines are scored on -----------------------------------------------
 
 @needs_raw_data
 @pytest.mark.parametrize("baseline", [lambda values, cond: mean_imputation(values), forward_fill],
@@ -209,7 +206,6 @@ def test_baselines_are_scored_on_exactly_the_held_out_targets(set_a, baseline):
     off_target_ignored = np.where(hidden, guess, np.nan)                   # wreck every other box
     assert masked_mae(off_target_ignored, values, target) == masked_mae(guess, values, target)
 
-# --- D4: the results log ----------------------------------------------------------------
 
 def test_baseline_results_layout(small_dataset):
     results = baseline_results(small_dataset)
@@ -257,7 +253,6 @@ def test_recorded_baselines_match_a_fresh_run(set_a):
     # re-running `uv run python -m eval.baselines` to rewrite results/baselines.json.
     assert json.loads(RESULTS_PATH.read_text()) == baseline_results(set_a)
 
-# --- M2-4: the block holdout --------------------------------------------------------------
 
 def test_block_entry_sits_next_to_random(small_dataset):
     block = baseline_results(small_dataset)["block"]
@@ -297,7 +292,6 @@ KNOWN_BAD = {"pH": lambda x: (x < 6.5) | (x > 8.0), "Temp": lambda x: x < 25, "K
 
 @needs_raw_data
 def test_block_test_targets_include_four_known_bad_values(set_a):
-    # The README's † footnote under Baselines; the bad values themselves are listed under Dataset.
     features = list(set_a["features"])
     raw = invert_scaler(set_a["values"], set_a["mean"], set_a["std"])
     scored = {}
@@ -312,7 +306,6 @@ def test_block_test_targets_include_four_known_bad_values(set_a):
     assert sorted(scored["val"]) == []
     assert sorted(scored["test"]) == [("PaO2", 7.5), ("Temp", 0.0), ("pH", 1.0), ("pH", 733.0)]
 
-# --- M3-3: any guesser through the same scoring, and the baselines on wandb ---------------
 
 def test_guessers_default_to_mean_and_forward_fill(small_dataset):
     from eval.baselines import BASELINES

@@ -33,7 +33,6 @@ def counts(target):
 def masker() -> OffGridBlockEvalMasker:
     return OffGridBlockEvalMasker.from_config()
 
-# --- config ---------------------------------------------------------------------------
 
 def test_offgrid_protocol_constants():
     protocol = CONFIG["protocol"]
@@ -53,7 +52,6 @@ def test_offgrid_masker_imports_from_the_package():
     import eval
     assert eval.OffGridBlockEvalMasker is OffGridBlockEvalMasker and "OffGridBlockEvalMasker" in eval.__all__
 
-# --- block_targets with an offset ------------------------------------------------------
 
 def test_offset_zero_is_the_grid_draw_for_draw():
     # BlockEvalMasker's holdout is block_targets at offset 0; its golden fingerprint is pinned in
@@ -91,7 +89,6 @@ def test_hours_are_the_span_its_windows_cover(masker):
     hidden_hours = np.flatnonzero(target.sum(axis=(0, 2)))
     assert set(hidden_hours) <= set(masker.hours) and {1, 45} <= set(hidden_hours)
 
-# --- the off-grid holdout --------------------------------------------------------------
 
 def test_each_patient_loses_block_eval_maskers_count(masker):
     mask = random_mask()
@@ -158,7 +155,6 @@ def test_holdout_is_pinned_to_a_known_fingerprint(masker):
 
 GOLDEN_SHA256 = "3e01bc7a40d00c9031097a06e6100612f00cd5400733f80f4f0a8b959a21ae69"
 
-# --- on the real pipeline output ----------------------------------------------------------
 
 def test_dry_run_on_built_dataset(masker, small_dataset):
     for split in ("val_idx", "test_idx"):

@@ -43,7 +43,6 @@ def at_epoch(run_seed, epoch):
     streams.start_epoch(epoch)
     return streams
 
-# --- seeds ------------------------------------------------------------------------------
 
 def test_every_stream_of_every_epoch_gets_its_own_seed():
     seeds = [derive_seed(run_seed, stream, epoch) for run_seed in RUN_SEEDS for stream in STREAMS for epoch in range(200)]
@@ -55,7 +54,6 @@ def test_unknown_stream_raises():
     with pytest.raises(ValueError):
         derive_seed(42, "not a stream")
 
-# --- reproducible, separate, private ----------------------------------------------------
 
 def test_same_seed_and_epoch_give_the_same_draws():
     assert same(draws(at_epoch(42, 0)), draws(at_epoch(42, 0)))
@@ -79,7 +77,6 @@ def test_other_random_draws_do_not_shift_the_streams():
     np.random.rand(1000)
     assert same(draws(streams), expected)
 
-# --- start_epoch ------------------------------------------------------------------------
 
 def test_start_epoch_pins_the_global_rng_whatever_came_before():
     seen = []
@@ -136,7 +133,6 @@ def test_a_mix_masker_stays_mix_at_every_epoch():
         assert torch.equal(streams.train_masker(mask)[1], expected)
         assert not torch.equal(expected, TrainMasker(seed)(mask)[1])
 
-# --- model init -------------------------------------------------------------------------
 
 def build(run_seed, junk=0, extra_layers=False):
     torch.manual_seed(junk)                 # whatever state the process happens to be in
@@ -155,7 +151,6 @@ def test_model_init_depends_only_on_the_run_seed():
     assert torch.equal(weights(build(42)[1]), weights(build(42, extra_layers=True)[1]))
     assert not torch.equal(weights(build(42)[1]), weights(build(43)[1]))
 
-# --- the point of it all: variants stay paired on a seed --------------------------------
 
 def training_losses(extra_layers, steps=3):
     streams, model = build(42, junk=int(extra_layers), extra_layers=extra_layers)
@@ -172,7 +167,6 @@ def training_losses(extra_layers, steps=3):
 def test_a_variant_that_builds_extra_layers_sees_the_same_training_draws():
     assert training_losses(extra_layers=False) == training_losses(extra_layers=True)
 
-# --- resuming at an epoch boundary, with no RNG state in the checkpoint ------------------
 
 def test_resumed_streams_continue_exactly():
     running = RunStreams(42)
@@ -187,7 +181,7 @@ def test_resumed_streams_continue_exactly():
         assert same(draws(resumed, steps=3 + epoch), uninterrupted[epoch])
 
 def train(model, optimizer, streams, epochs, n_patients=8):
-    """A minimal stand-in for the M2-1 loop: shuffle, mask, noise, step."""
+    """A minimal stand-in for the training loop: shuffle, mask, noise, step."""
     generator = torch.Generator().manual_seed(0)
     observed_mask = random_mask(n_patients)
     observed_data = torch.randn(n_patients, T, D, generator=generator) * observed_mask

@@ -47,7 +47,7 @@ def test_the_base_reference_runs_the_same_protocol_without_the_encoder(record, s
     assert np.isfinite([base["mae"], base["rmse"]]).all()
 
 def test_the_holdout_follows_the_config_it_is_given(small_dataset):
-    # --config used to reach the model but not the holdout (M4-2 review).
+    # --config must reach the holdout as well as the model
     config = tiny_config()
     config["protocol"]["block_eval_masker_seed"] += 1
     other = overfit(config, small_dataset, epochs=1, steps_per_epoch=1, sampler=EvalSampler(2021, 1, 16), log=quiet)

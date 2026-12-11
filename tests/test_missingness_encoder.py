@@ -76,7 +76,6 @@ class Recorder:
         self.masks.append(args[0].clone())
         self.outputs.append(output)
 
-# --- the encoder: one token per (hour, feature), attending over both axes ----------------
 
 def test_one_d_model_vector_per_hour_and_feature(inputs):
     out = encoder()(inputs["cond_mask"])
@@ -108,10 +107,9 @@ def test_hour_and_feature_embeddings_tell_tokens_apart():
     out = encoder()(torch.zeros(1, T, D))[0]                        # nothing but position to go on
     assert not torch.allclose(out[0, 0], out[0, 1]) and not torch.allclose(out[0, 0], out[1, 0])
 
-# --- mask_emb comes from the conditioning mask alone ---------------------------------------
 
-# Both paths: forward and evaluate each call get_mask_emb themselves, and evaluate's is the one
-# every reported score comes from (M4-2 review: a leak there passed every test).
+# Both paths: forward and evaluate each call get_mask_emb, and every reported score comes from
+# evaluate's.
 @pytest.mark.parametrize("path", ["training", "sampler"])
 def test_the_encoder_is_given_the_conditioning_mask_in_our_axis_order(inputs, path):
     model = model_with(num_steps=3).eval()
@@ -151,7 +149,6 @@ def test_mask_emb_reaches_the_denoiser_on_every_path(inputs):
     expected = [seen.outputs[0]] + [seen.outputs[1]] * 3 + [seen.outputs[2]] * 6
     assert all(r is e for r, e in zip(received, expected))
 
-# --- the toggle: off is the base model, on adds the encoder and nothing else -------------
 
 def test_off_builds_no_encoder_and_computes_no_mask_emb(inputs):
     model = model_with(ext1=False)
@@ -166,7 +163,7 @@ def test_on_builds_the_encoder_at_the_denoisers_width():
     assert model.mask_encoder.time_emb.num_embeddings == CONFIG["data"]["n_timesteps"]
 
 def test_shared_weights_start_identical_in_both_variants():
-    # The encoder is built after the shared parts, so paired seeds stay paired (README, Random streams).
+    # the encoder is built after the shared parts, so paired seeds stay paired
     base, ext1 = model_with(ext1=False).state_dict(), model_with().state_dict()
     assert set(base) < set(ext1)
     assert set(ext1) - set(base) == {k for k in ext1 if k.startswith("mask_encoder.")}
@@ -181,7 +178,7 @@ def test_with_the_encoder_removed_the_loss_and_samples_are_the_base_models(input
 
 def test_the_gate_starts_closed_so_ext1_starts_as_the_base_model(inputs):
     # eval: in training the encoder's dropout draws from the global RNG and shifts the
-    # denoiser's dropout masks, the one stream that is not paired (README, Random streams).
+    # denoiser's dropout masks, the one stream that is not paired.
     base, ext1 = model_with(ext1=False, num_steps=5).eval(), model_with(num_steps=5).eval()
     assert ext1.mask_encoder.gate.item() == 0
     assert not ext1.get_mask_emb(inputs["cond_mask"].permute(0, 2, 1)).any()
@@ -195,7 +192,6 @@ def test_once_trained_the_encoder_changes_the_loss(inputs):
     model.mask_encoder = None
     assert with_encoder != model(batch_of(inputs), generator=generator())
 
-# --- trained end-to-end -----------------------------------------------------------------
 
 def test_the_gate_trains_first_then_the_layers_behind_it(inputs):
     # Step 2's gradients: the gate's is (upstream gradient) x (encoder output), nonzero at gate 0;

@@ -46,7 +46,6 @@ def loss_with(model, batch, cond_mask, seed=1):
     np.random.seed(seed)                # upstream's get_randmask also draws from NumPy
     return model(with_mask(batch, cond_mask)).item()
 
-# --- the mask we hand over is the one that gets used -----------------------------------
 
 def test_training_loss_follows_the_mask_it_is_given(batch):
     model = build_model()
@@ -93,7 +92,6 @@ def test_validation_still_conditions_on_the_mask_it_is_given(batch):
         model(with_mask(batch, cond), is_train=0)
     assert torch.equal(model.diffmodel.side_info[:, -1].permute(0, 2, 1), cond)
 
-# --- timestep and noise come from the generator we pass (seed pairing, §3.3) -------------
 
 def test_generator_decides_the_draws_and_the_global_rng_does_not(batch):
     model = nonzero_output_layer(build_model())
@@ -148,7 +146,6 @@ def test_a_cpu_generator_gives_the_gpu_the_same_draws(batch):
     assert torch.equal(seen["cpu"][0], seen[ACCELERATOR][0])
     assert seen["cpu"][1] == pytest.approx(seen[ACCELERATOR][1], rel=1e-5)
 
-# --- upstream's own strategy is left as published ---------------------------------------
 
 def test_random_strategy_still_ignores_the_mask_as_upstream_does(batch):
     model = build_model("random")

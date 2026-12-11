@@ -1,4 +1,4 @@
-"""M8-1's ablation table: each value against the sweep's, from real tiny runs, and every refusal."""
+"""The ablation table: each value against the sweep's, from real tiny runs, and every refusal."""
 import hashlib
 import json
 import re
@@ -75,7 +75,6 @@ def tabled(root, config, dataset, manifest=None, studies=("encoder_layers",)):
 def scored(run_dir, holdout):
     return json.loads((run_dir / f"scores_test_{holdout.replace('/', '_')}.json").read_text())["mae"]
 
-# --- the numbers ------------------------------------------------------------------------
 
 def test_each_value_is_set_against_the_sweeps_seed_by_seed(tree, small_dataset):
     root, config = tree
@@ -157,7 +156,7 @@ def quad_near_pure_noise(config, steps):
     return int((np.sqrt(np.cumprod(1 - beta)) < 0.05).sum())
 
 def test_the_t_tables_steps_near_pure_noise_are_the_reused_models():
-    # At the study's values, with upstream's beta range: 8 of 50, 32 of 100 and 91 of 200 (README, The ablation)
+    # at the study's values, with upstream's beta range: 8 of 50, 32 of 100 and 91 of 200
     config = quick_config()
     assert [ablation_table.near_pure_noise(config, steps) for steps in (50, 100, 200)] == [
         quad_near_pure_noise(config, steps) for steps in (50, 100, 200)] == [8, 32, 91]
@@ -182,7 +181,6 @@ def test_each_study_changes_only_the_pairing_hashes_it_names(trained, small_data
     assert moved(tmp_path / "d_model_32") == set(MOVES["d_model"])
     assert moved(tmp_path / "steps_12") == set(MOVES["steps"])
 
-# --- what keeps a run out ---------------------------------------------------------------
 
 def edit_json(path, change):
     found = json.loads(path.read_text())
@@ -253,13 +251,12 @@ BROKEN = {
 @pytest.mark.parametrize("brake, refusal", BROKEN.values(), ids=BROKEN.keys())
 def test_what_is_not_paired_or_not_frozen_is_refused(tree, small_dataset, brake, refusal):
     root, config = tree
-    manifest = manifest_of(root / "sweep")              # the sweep as M7-1 recorded it, before anything breaks
+    manifest = manifest_of(root / "sweep")              # the sweep as recorded, before anything breaks
     brake(root)
     with pytest.raises(ValueError, match=re.escape(refusal)) as refused:
         tabled(root, config, small_dataset, manifest)
     assert "not the ablation's None" not in str(refused.value)          # the rerun check is not blamed for it
 
-# --- the command line -------------------------------------------------------------------
 
 def test_the_command_line_writes_the_record_and_its_tables(tree, small_dataset, tmp_path):
     root, config = tree

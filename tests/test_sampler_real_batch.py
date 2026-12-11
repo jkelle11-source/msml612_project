@@ -1,9 +1,7 @@
-"""M2-3: the reused reverse sampler on real Set A patients, driven through ``EvalMasker``.
+"""The reused reverse sampler on real Set A patients, driven through ``EvalMasker``.
 
-``tests/test_eval_sampler.py`` covers ``EvalSampler`` itself on synthetic data with a 4-step
-schedule. This is the end-to-end check the issue asks for: an untrained model built from our
-config (upstream's full 50 steps), real patients, and ``EvalMasker``'s conditioning mask
-passed as upstream's ``gt_mask``, so shape, NaN and mask hand-off bugs show up before training.
+An untrained model built from our config (upstream's full 50 steps), real patients, and ``EvalMasker``'s
+conditioning mask as upstream's ``gt_mask``, so shape, NaN and mask hand-off bugs show up before training.
 """
 import numpy as np
 import pytest

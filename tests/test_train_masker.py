@@ -27,7 +27,6 @@ def batches(dataset, idx, batch_size=8):
         rows = idx[start:start + batch_size]
         yield torch.from_numpy(dataset["values"][rows]), torch.from_numpy(dataset["mask"][rows])
 
-# --- 1 + 2: fresh every step, but reproducible from the seed ---------------------------
 
 def test_a_different_mask_every_call():
     masker, mask = TrainMasker(42), random_mask()
@@ -47,7 +46,6 @@ def test_different_seeds_give_different_sequences():
     mask = random_mask()
     assert not torch.equal(TrainMasker(42)(mask)[1], TrainMasker(43)(mask)[1])
 
-# --- 3: paired seeds stay paired -------------------------------------------------------
 
 def test_other_random_draws_do_not_shift_the_masks():
     mask = random_mask()
@@ -63,7 +61,6 @@ def test_other_random_draws_do_not_shift_the_masks():
         np.random.rand(1000)
         assert torch.equal(busy(mask)[1], expected[step])
 
-# --- 4: valid split --------------------------------------------------------------------
 
 def test_targets_are_observed_and_disjoint_from_conditioning():
     mask = random_mask()
@@ -96,7 +93,6 @@ def test_gpu_masks_stay_on_gpu_and_match_cpu():
     _, cpu_target = TrainMasker(42)(mask)
     assert torch.equal(target.cpu(), cpu_target)
 
-# --- 5: right count --------------------------------------------------------------------
 
 def test_hidden_count_matches_the_drawn_ratio():
     mask = random_mask()
@@ -120,7 +116,6 @@ def test_every_observed_value_is_equally_likely_to_be_hidden():
     rate = (hits / calls)[mask == 1]
     assert 0.4 < rate.min() and rate.max() < 0.6          # each one is hidden about half the time
 
-# --- 6: no eval leakage ----------------------------------------------------------------
 
 def test_eval_targets_never_reach_training_split(small_dataset):
     idx = small_dataset["val_idx"]
@@ -132,7 +127,6 @@ def test_eval_targets_never_reach_training_split(small_dataset):
         assert (cond * eval_target == 0).all()      # not visible to the model
         assert (target * eval_target == 0).all()    # not trained on either
 
-# --- 7: small example you can check by hand --------------------------------------------
 
 def test_tiny_fixture_by_hand():
     mask = torch.zeros(2, 48, 35)
@@ -143,7 +137,6 @@ def test_tiny_fixture_by_hand():
     assert (target[0, 10:] == 0).all() and (target[0, :, 1:] == 0).all()
     assert (cond[1] == 0).all() and (target[1] == 0).all()
 
-# --- 8 + 9: dry run like the training loop will use it ---------------------------------
 
 def run_training_epochs(dataset, epochs=2, **strategy):
     masker = TrainMasker(42, **strategy)
@@ -172,7 +165,6 @@ def test_dry_run_on_built_dataset(small_dataset, strategy):
 def test_dry_run_on_set_a(set_a, strategy):
     run_training_epochs(set_a, epochs=1, **strategy)
 
-# --- 10: the mix strategy (M6-2, the block-aware regime) -------------------------------
 
 # 5 calls on random_mask(), SHA-256 over the targets' bytes. RANDOM's is from the code before mix
 # existed. MIX's is from a replay of the docstring's reads on a generator of our own (block_targets

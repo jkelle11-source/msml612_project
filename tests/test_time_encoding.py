@@ -29,7 +29,6 @@ def random_mask() -> torch.Tensor:
     rng = np.random.default_rng(0)
     return torch.from_numpy((rng.random((5, 48, 35)) < 0.2).astype(np.float32))
 
-# --- tslo: compute_tslo's rule, in torch --------------------------------------------------
 
 def test_tslo_known_row():
     mask = as_mask([0, 0, 1, 0, 0, 1, 1, 0]).reshape(1, 8, 1)
@@ -77,7 +76,6 @@ def test_tslo_runs_on_the_mask_device(random_mask):
     assert delta.device.type == ACCELERATOR
     assert torch.equal(delta.cpu(), tslo(random_mask))
 
-# --- ContinuousTimeEncoding: true Time2Vec of δ, gated from 0 (M5-2) ----------------------
 
 def time_encoder(d_k=16, d_model=C, seed=0, gate=1.0):
     """Gate opened to 1 by default: tests of what the layers compute need it open; the gate
@@ -89,8 +87,9 @@ def time_encoder(d_k=16, d_model=C, seed=0, gate=1.0):
     return enc
 
 def hand_set(enc):
-    """Lesson 3's weights: linear 0.1·δ, waves sin(π/2·δ) and sin(π/6·δ), all φ = 0; the
-    projection keeps the linear feature and adds the two waves."""
+    """Weights set by hand: linear 0.1·δ, waves sin(π/2·δ) and sin(π/6·δ), all φ = 0; the projection keeps the
+    linear feature and adds the two waves.
+    """
     with torch.no_grad():
         enc.w0.weight.fill_(0.1)
         enc.w0.bias.zero_()
@@ -173,7 +172,7 @@ def test_encoder_output_shape_and_values(real_delta):
     assert torch.isfinite(out).all()
 
 def test_encoder_at_gate_zero_only_the_gate_has_a_gradient(real_delta):
-    # Lesson 4: d out / d gate = x, nonzero; every weight behind the gate gets gate · (...) = 0.
+    # d out / d gate = x, nonzero; every weight behind the gate gets gate · (...) = 0.
     weights = torch.randn(5, T, D, C, generator=torch.Generator().manual_seed(0))
     enc = time_encoder(gate=0.0)
     (enc(real_delta) * weights).sum().backward()
@@ -193,11 +192,11 @@ def test_encoder_runs_on_the_delta_device(real_delta):
     assert on_device.device.type == ACCELERATOR
     assert torch.allclose(on_device.cpu(), on_cpu, atol=1e-5)
 
-# --- δ inside the model: from the conditioning mask, on every path (M5-1) -----------------
 
 class DeltaProbe(nn.Module):
-    """Stands in for M5-2's ContinuousTimeEncoding: keeps every δ the model gives it and
-    returns a time_enc built from δ, so the samples depend on δ too."""
+    """Stands in for the ContinuousTimeEncoding: keeps every δ the model gives it and returns a time_enc
+    built from δ, so the samples depend on δ too.
+    """
     def __init__(self):
         super().__init__()
         self.deltas = []
@@ -335,7 +334,6 @@ def test_model_delta_is_computed_on_the_batch_device(inputs, path):
     assert delta.device.type == ACCELERATOR
     assert np.array_equal(delta.cpu().numpy(), compute_tslo(inputs["cond_mask"].numpy()))
 
-# --- the toggle: Ext 2 built into the model and paired with every variant (M5-2) ---------
 
 VARIANTS = ((False, False), (True, False), (False, True), (True, True))     # base, ext1, ext2, ext1+2
 
@@ -389,7 +387,7 @@ def test_variants_are_paired_at_a_seed():
     assert all(torch.equal(ext2[k], both[k]) for k in time)
 
 def test_time_encoder_starts_from_the_init_stream_right_after_the_shared_parts():
-    # Seed 42's numbers, from an encoder built straight after the shared parts (lesson 5).
+    # Seed 42's numbers, from an encoder built straight after the shared parts.
     # Built after the mask encoder without the restore, Ext 1+2's would start at w0 = -0.9452.
     for ext1 in (False, True):
         enc = variant(ext1, True).time_encoder
@@ -397,7 +395,7 @@ def test_time_encoder_starts_from_the_init_stream_right_after_the_shared_parts()
         assert [round(v, 4) for v in enc.w.weight[:3, 0].tolist()] == [-0.7165, 0.8479, 0.5076]
 
 def test_mask_encoder_starts_where_it_did_before_ext2():
-    # M4-2 built it straight after the shared parts, with no restore; Ext 1's runs keep those weights.
+    # Ext 1's encoder must start as it did before Ext 2 existed: right after the shared parts, no restore.
     variant(False, False)
     before = MissingnessEncoder(D, T, C).state_dict()
     for ext2 in (False, True):
@@ -415,9 +413,10 @@ def test_the_gate_starts_closed_so_ext2_starts_as_the_variant_without_it(inputs,
         assert torch.equal(run_path(with_ext2, batch_of(inputs), path), run_path(without, batch_of(inputs), path))
 
 def without_and_with_ext1(ext2):
-    """Ext 2 and Ext 1+2 (or base and Ext 1) at seed 42, Ext 2's gate open in both so that Ext 1+2
-    is held to a working Ext 2. eval: Ext 1's dropout draws from the global RNG (README, Random
-    streams). nonzero_output_layer, or upstream's zero last layer makes every comparison vacuous."""
+    """Ext 2 and Ext 1+2 (or base and Ext 1) at seed 42, Ext 2's gate open in both so that Ext 1+2 is held to
+    a working Ext 2. eval: Ext 1's dropout draws from the global RNG. nonzero_output_layer, or upstream's zero
+    last layer makes every comparison vacuous.
+    """
     without = nonzero_output_layer(variant(False, ext2, num_steps=5).eval())
     with_ext1 = nonzero_output_layer(variant(True, ext2, num_steps=5).eval())
     if ext2:
@@ -426,7 +425,7 @@ def without_and_with_ext1(ext2):
             with_ext1.time_encoder.gate.fill_(1.0)
     return without, with_ext1
 
-# Ext 1's side of composing (M5-3): Ext 1 changes Ext 2 exactly as it changes base.
+# Ext 1's side of composing: Ext 1 changes Ext 2 exactly as it changes base.
 @pytest.mark.parametrize("ext2", [False, True])
 def test_the_mask_gate_starts_closed_so_ext1_starts_as_the_variant_without_it(inputs, ext2):
     without, with_ext1 = without_and_with_ext1(ext2)
@@ -478,7 +477,7 @@ def test_the_unchanged_training_loop_trains_the_time_encoder(small_dataset):
 def test_ext2_draws_nothing_from_the_global_rng_so_dropout_stays_paired(inputs):
     # start_epoch re-seeds the global RNG, and the time encoder has no dropout, so a training
     # step leaves the global RNG where base's does: every dropout mask matches base's. Ext 1's
-    # encoder has dropout layers and moves it (README, Random streams).
+    # encoder has dropout layers and moves it.
     def after_one_step(ext1, ext2):
         streams = RunStreams(42)
         streams.seed_model_init()

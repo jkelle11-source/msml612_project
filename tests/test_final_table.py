@@ -1,6 +1,6 @@
-"""The final results table (M9-1): the committed record against its sources, the best-config rule, the
-inference times, the summary's claims, and the refusal of a headline, ablation or latency record that is not
-of the sweep's results store or the runs' scoring."""
+"""The final results table: the committed record against its sources, the best-config rule, the inference
+times, the summary's claims, and the refusal of records that are not of the sweep's results store or scoring.
+"""
 import json
 
 import pytest
@@ -82,7 +82,7 @@ def test_a_costlier_value_must_beat_the_cheaper_on_every_holdout():
 
 def test_a_best_config_whose_depth_moved_has_no_inference_row():
     ablation = real("ablation.json")
-    for holdout in ("random/0.1", "block/0.1"):     # Ext 1 block-aware moves to 1 layer, which M8-2 did not time
+    for holdout in ("random/0.1", "block/0.1"):     # here Ext 1 block-aware moves to 1 layer, never timed
         set_delta(contrast(ablation, "encoder_layers", "ext1", 1, holdout), {"42": -0.003, "43": -0.0031, "44": -0.0032})
     found = final(real("headline.json"), ablation, real("latency.json"), CONFIG["protocol"], {})
     assert found["best_config"]["block-aware"]["ext1"]["moved"] == "encoder_layers"

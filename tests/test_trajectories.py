@@ -82,7 +82,6 @@ def sampled(sweep, charted, seed, record_ids, draws=4):
     columns = columns_of(charted)
     return raw(z[..., columns], charted["mean"][columns].astype(np.float64), charted["std"][columns].astype(np.float64))
 
-# --- the weights are the sweep's -----------------------------------------------------------
 
 def test_weights_matching_the_manifest_are_taken(sweep):
     manifest = json.loads((sweep / "manifest.json").read_text())
@@ -96,7 +95,6 @@ def test_weights_that_differ_or_are_missing_are_refused(sweep, tmp_path):
     with pytest.raises(ValueError, match="is missing: copy ext1\\+2_random_seed42"):
         checked_runs(manifest_for(run_dir), "random", "ext1+2", tmp_path)
 
-# --- the patients ---------------------------------------------------------------------------
 
 def test_patients_are_evenly_spaced_among_the_eligible():
     cond, target = np.zeros((20, 48, 3)), np.zeros((20, 48, 3))
@@ -115,7 +113,6 @@ def test_raw_undoes_the_z_scoring():
     mean, std = np.array([80.0, 139.0, 11.0]), np.array([15.0, 4.0, 4.0])
     assert raw(np.array([[0.0, 1.0, -2.0]]), mean, std).tolist() == [[80.0, 143.0, 3.0]]
 
-# --- the helpers, worked by hand --------------------------------------------------------------
 
 def test_linear_interpolation_by_hand():
     values = np.array([[[0.0, 5.0], [99.0, 5.0], [4.0, 5.0], [99.0, 5.0], [99.0, 5.0]],
@@ -162,7 +159,6 @@ def test_residual_correlation_by_hand():
     assert residual_correlation(opposite + np.array([10.0, 40.0, 5.0]), hidden) == -1.0
     assert residual_correlation(same_way, np.ones((1, 3), dtype=bool)) is None
 
-# --- end to end ------------------------------------------------------------------------------
 
 def written_for(sweep, name, *extra):
     out = sweep / name
@@ -304,7 +300,6 @@ def test_the_figure_draws_each_method_and_marks_the_held_out_values(written):
         assert not rings[0].get_clip_on() and not dots[0].get_clip_on()         # whole markers at hours 0 and 47
     plt.close(fig)
 
-# --- the draw check -----------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
 def draw_checked(sweep):

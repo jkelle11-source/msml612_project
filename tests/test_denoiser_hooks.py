@@ -45,7 +45,6 @@ def samples(model, inputs, **hooks):
     with torch.no_grad():
         return model.impute(observed_data, cond_mask, side_info, n_samples=2, generator=generator(), **hooks)
 
-# --- None is the base model, exactly -----------------------------------------------------
 
 def test_without_hooks_the_loss_is_the_frozen_training_calls(inputs):
     model = model_with()
@@ -62,7 +61,6 @@ def test_zero_hooks_change_nothing(inputs):
     zeros = torch.zeros(B, T, D, C)
     assert torch.equal(loss(model, inputs, mask_emb=zeros, time_enc=zeros), loss(model, inputs))
 
-# --- a hook reaches the denoiser on every path ------------------------------------------
 
 @pytest.mark.parametrize("name", ["mask_emb", "time_enc"])
 def test_a_nonzero_hook_changes_the_training_loss(inputs, name):
@@ -98,7 +96,6 @@ def test_every_denoiser_call_receives_the_hooks(inputs, monkeypatch):
     assert len(received) == 1 + 5 + 2 * 5     # one training step, 5 validation steps, 5 reverse steps per sample
     assert all(m is mask_emb and t is time_enc for m, t in received)
 
-# --- how a hook enters: added, each vector at its own hour and feature ------------------
 
 def test_the_two_hooks_add_together(inputs):
     model = model_with()
@@ -132,7 +129,6 @@ def test_a_hook_of_the_wrong_shape_is_refused(inputs, name, shape):
     with pytest.raises(ValueError, match=f"{name} must be"):
         loss(model, inputs, **{name: torch.ones(shape)})
 
-# --- a real Set A batch -----------------------------------------------------------------
 
 @needs_raw_data
 def test_real_batch_trains_through_the_hooks(set_a):

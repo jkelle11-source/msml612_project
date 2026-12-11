@@ -16,7 +16,6 @@ def random_mask(n=50, seed=0, observed_rate=0.2):
 def masker() -> EvalMasker:
     return EvalMasker.from_config()
 
-# --- config ---------------------------------------------------------------------------
 
 def test_from_config_reads_the_frozen_protocol(masker: EvalMasker):
     assert masker.seed == CONFIG["protocol"]["eval_masker_seed"] == 2012
@@ -27,12 +26,11 @@ def test_eval_seed_is_not_a_run_seed():
     assert CONFIG["protocol"]["eval_masker_seed"] not in CONFIG["protocol"]["run_seeds"]
 
 def test_maskers_and_metrics_import_from_the_package():
-    import eval                                 # the README and config name them as eval.EvalMasker etc.
+    import eval                                 # exported as eval.EvalMasker etc.
     assert eval.EvalMasker is EvalMasker
     assert {"EvalMasker", "TrainMasker", "masked_mae", "masked_rmse", "per_variable_mae"} <= set(eval.__all__)
     assert all(callable(getattr(eval, name)) for name in eval.__all__)
 
-# --- hand-checkable fixture -------------------------------------------------------------
 
 def test_tiny_fixture_hides_floor_ten_percent():
     mask = np.zeros((3, 48, 35), dtype=np.float32)
@@ -44,7 +42,6 @@ def test_tiny_fixture_hides_floor_ten_percent():
     assert (target[0, 25:] == 0).all() and (target[0, :, 1:] == 0).all()
     assert (cond[1] == mask[1]).all() and (cond[2] == 0).all()
 
-# --- shape and correctness ------------------------------------------------------------
 
 def test_outputs_keep_shape_and_dtype(masker: EvalMasker):
     mask = random_mask()
@@ -92,7 +89,6 @@ def test_wrong_grid_layout_raises(masker: EvalMasker):
         with pytest.raises(ValueError, match="mask must be"):       # (N, D, T) would hide different values
             masker(wrong, np.arange(len(wrong)))
 
-# --- the frozen-protocol guarantees ----------------------------------------------------
 
 def test_byte_identical_across_run_seeds():
     mask, ids = random_mask(), np.arange(50)
@@ -132,7 +128,6 @@ def test_holdout_is_pinned_to_a_known_fingerprint(masker: EvalMasker):
 
 GOLDEN_SHA256 = "589e52e1f8ccd3d677f50a46f0a6823ebfe2e430c7a884e5895ea40985f5cfbb"
 
-# --- dry run on the real pipeline output -----------------------------------------------
 
 def test_dry_run_on_built_dataset(masker: EvalMasker, small_dataset: dict[str, np.ndarray]):
     for split in ("val_idx", "test_idx"):

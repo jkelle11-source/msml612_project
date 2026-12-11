@@ -46,7 +46,6 @@ def sha256(path):
 class SessionLost(Exception):
     """A Colab session ending in the middle of the sweep."""
 
-# --- which cells, in which order --------------------------------------------------------
 
 def test_the_cells_run_regime_by_regime_then_seed_by_seed():
     todo = cells(CONFIG)
@@ -56,7 +55,7 @@ def test_the_cells_run_regime_by_regime_then_seed_by_seed():
     assert todo[19:22] == [("random", "ext1+2", 46), ("block-aware", "base", 42), ("block-aware", "ext1", 42)]
     assert todo[-1] == ("block-aware", "ext1", 46)
     assert len(cells(CONFIG, seeds=[42, 43])) == 12                         # the dry run: 8 + 4
-    assert cells(CONFIG, ["block-aware"], ["ext1blind"], [42, 43, 44]) == [   # M8-4's control
+    assert cells(CONFIG, ["block-aware"], ["ext1blind"], [42, 43, 44]) == [   # the attribution checks' control
         ("block-aware", "ext1blind", 42), ("block-aware", "ext1blind", 43), ("block-aware", "ext1blind", 44)]
     for bad in ({"regimes": ["block"]}, {"variants": ["ext3"]}):
         with pytest.raises(ValueError):
@@ -68,10 +67,9 @@ def test_variants_alone_run_only_in_the_regimes_that_plan_them():
     assert cells(CONFIG, variants=["ext2", "base"], seeds=[44]) == [
         ("random", "ext2", 44), ("random", "base", 44), ("block-aware", "base", 44)]
     with pytest.raises(ValueError, match="no regime in sweep.regimes plans 'ext1blind': name its regime"):
-        cells(CONFIG, variants=["ext1blind"])                               # M8-4 names block-aware
+        cells(CONFIG, variants=["ext1blind"])                               # the attribution checks name block-aware
     assert cells(CONFIG, ["random"], ["ext1blind"], [42]) == [("random", "ext1blind", 42)]   # named: any variant
 
-# --- each cell: trained, checked, scored, attached --------------------------------------
 
 def test_every_cell_is_trained_scored_on_both_holdouts_and_attached(config_path, small_dataset, tmp_path, monkeypatch):
     attached = []
@@ -309,7 +307,6 @@ def test_a_scoring_without_its_median_beside_it_is_done_again(config_path, small
     assert (run_dir / "median_test_block_0.1.npy").exists()
     assert (run_dir / "scores_test_random_0.1.json").read_bytes() == before   # the other holdout's kept
 
-# --- the rerun check --------------------------------------------------------------------
 
 def test_reproduces_names_what_differs(config_path, small_dataset, tmp_path):
     go(config_path, small_dataset, tmp_path / "first", SOME[:1])
@@ -341,7 +338,7 @@ def test_the_command_line_runs_cells_and_compares_two_folders(config_path, small
     common = ["--config", str(config_path), "--dataset", str(tmp_path / "data.npz"), "--device", "cpu", "--unpaired",
               "--wandb", "disabled", "--regime", "random", "--variants", "base", "--seeds", "42", "--holdouts", "random"]
     main([*common, "--tag", "dry-run", "--epochs", "1", "--out", str(tmp_path / "first")])
-    last = capsys.readouterr().out.splitlines()[-1]         # M10-1 review: the store refuses unpaired runs
+    last = capsys.readouterr().out.splitlines()[-1]         # the store refuses unpaired runs
     assert "scores_test_" in last and "diffusion.results" not in last
     main([*common, "--tag", "rerun", "--epochs", "1", "--out", str(tmp_path / "rerun")])
     run_dir = tmp_path / "first" / "base_random_seed42"

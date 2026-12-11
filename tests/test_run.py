@@ -25,8 +25,7 @@ def tiny_config(epochs=2):
     return config
 
 def as_saved(config):
-    """``config`` as a run saves it and sends it to wandb: without the ``tracking`` block (M3-2) or
-    the ``sweep`` block (M6-2)."""
+    """``config`` as a run saves it and sends it to wandb: without the ``tracking`` and ``sweep`` blocks."""
     return {key: value for key, value in config.items() if key not in ("tracking", "sweep")}
 
 def history(loss, grad_norm):
@@ -42,7 +41,6 @@ def launch(tmp_path, dataset, *args):
 def quiet(line):
     pass
 
-# --- the 500-step health report ---------------------------------------------------------
 
 def test_a_steadily_learning_run_is_healthy():
     report = health_report(history(np.linspace(1.0, 0.3, 500), np.full(500, 2.0)))
@@ -90,7 +88,6 @@ def test_a_history_with_at_least_n_steps_is_complete(length, n_steps):
     report = health_report(history(np.linspace(1.0, 0.3, length), np.full(length, 2.0)), n_steps=n_steps)
     assert report["complete"] and report["healthy"]
 
-# --- validation scores EvalMasker's held-out targets, as the baselines are --------------
 
 def test_validation_scores_exactly_the_eval_masker_targets(small_dataset):
     masker = EvalMasker(CONFIG["protocol"]["eval_masker_seed"], 0.1)
@@ -109,7 +106,6 @@ def test_validation_scores_exactly_the_eval_masker_targets(small_dataset):
     assert ((seen["cond"] == 1) & (target == 1)).sum() == 0   # the model never sees a scored value
     assert scores == {"mae": pytest.approx(2.0), "rmse": pytest.approx(2.0)}
 
-# --- one run: outputs, reproduction from its own saved config ---------------------------
 
 def test_a_run_writes_its_outputs_as_it_goes(small_dataset, tmp_path):
     lines = []
@@ -135,7 +131,7 @@ def test_validation_runs_every_n_epochs_and_on_the_last(small_dataset, tmp_path)
     assert ["val_mae" in row for row in curve] == [False, True, True]
 
 def test_how_often_a_run_validates_leaves_its_training_unchanged(small_dataset, tmp_path):
-    # Every stream is reseeded at each epoch's start, so validation's draws never reach training: M8-1's
+    # Every stream is reseeded at each epoch's start, so validation's draws never reach training: the
     # ablation validates every 50 epochs and is compared with the sweep's runs, validated every 10.
     for every in (1, 3):
         config = tiny_config(epochs=3)
@@ -191,7 +187,6 @@ def test_both_extension_flags_train_ext1_and_2(small_dataset, tmp_path):
     assert saved["model"]["use_mask_embedding"] is True and saved["model"]["use_time_encoding"] is True
     assert {key.split(".")[0] for key in weights} >= {"mask_encoder", "time_encoder"}
 
-# --- an output folder holds one run -----------------------------------------------------
 
 def test_a_run_refuses_a_folder_that_is_not_empty(small_dataset, tmp_path):
     (tmp_path / "summary.json").write_text("an earlier run's")
@@ -242,7 +237,6 @@ def test_variant_names_follow_the_toggles():
         names.append(variant_name(config))
     assert names == ["base", "ext1", "ext2", "ext1+2"]
 
-# --- wandb tracking (M3-2) --------------------------------------------------------------
 
 class FakeRun:
     """Stands in for a wandb run: records what it is started with and sent."""
@@ -309,7 +303,7 @@ def test_the_config_seed_and_toggles_reach_wandb(small_dataset, tmp_path, fake_w
     assert (init["entity"], init["project"]) == (CONFIG["tracking"]["wandb_entity"], CONFIG["tracking"]["wandb_project"])
     assert init["name"] == "base_random_seed43" and init["tags"] == ["base", "random", "seed43"]
     assert init["config"] == {**as_saved(tiny_config()), "seed": 43, "variant": "base", "regime": "random",
-                              "device": "cpu", "gpu": None,                 # no GPU on the CPU (M6-2)
+                              "device": "cpu", "gpu": None,                 # no GPU on the CPU
                               "out_dir": str(tmp_path.resolve())}           # where the run's files are
     assert {"use_mask_embedding", "use_time_encoding"} <= set(init["config"]["model"])
 
@@ -331,8 +325,7 @@ def test_a_run_that_dies_is_closed_on_wandb_as_failed(small_dataset, tmp_path, f
     assert fake_wandb[0].exit is RuntimeError
 
 def test_a_run_whose_wandb_start_fails_writes_nothing_so_it_can_simply_be_rerun(small_dataset, tmp_path, fake_wandb, monkeypatch):
-    # Not logged in to wandb yet (M3-2 review): once logged in, the same command must work
-    # again without --overwrite.
+    # Not logged in to wandb yet: once logged in, the same command must work again without --overwrite.
     def no_login(**kwargs):
         raise wandb.errors.UsageError("No API key configured. Use `wandb login` to log in.")
 
@@ -366,7 +359,7 @@ def test_a_run_that_fails_before_training_leaves_no_wandb_run_open(breakage, sma
     assert all(r.exit not in (None, "open") for r in fake_wandb)          # a run started is closed as failed
 
 def test_python_calls_and_the_command_line_both_follow_wandb_mode(small_dataset, tmp_path, fake_wandb):
-    # The M6-2 harness loops over run(): it is tracked unless told otherwise (M3-2 review).
+    # The sweep loops over run(): it is tracked unless told otherwise.
     run(tiny_config(), small_dataset, 42, "cpu", tmp_path / "python", log=quiet)
     launch(tmp_path, small_dataset, "--out", str(tmp_path / "cli"))
     launch(tmp_path, small_dataset, "--out", str(tmp_path / "cli_offline"), "--wandb", "offline")
@@ -379,7 +372,7 @@ def test_tags_say_what_a_run_is_for(small_dataset, tmp_path, fake_wandb):
                                                     ["base", "random", "seed43", "dry-run"]]
 
 def test_the_default_output_folder_is_the_run_name(small_dataset, tmp_path, fake_wandb, monkeypatch):
-    # The same name as on wandb, so the two regimes M6-2 adds never share a folder (M3-2 review).
+    # the same name as on wandb, so the two regimes never share a folder
     monkeypatch.setattr("diffusion.run.OUTPUTS", tmp_path / "outputs")
     launch(tmp_path, small_dataset)
     assert [p.name for p in (tmp_path / "outputs").iterdir()] == [fake_wandb[0].init["name"]] == ["base_random_seed42"]
@@ -404,7 +397,6 @@ def test_tracking_does_not_change_the_run(small_dataset, tmp_path, monkeypatch, 
     assert weights[0].keys() == weights[1].keys()
     assert all(torch.equal(weights[0][k], weights[1][k]) for k in weights[0])
 
-# --- pairing hashes and the paired GPU (M6-2) -------------------------------------------
 
 def test_the_stream_hashes_are_of_exactly_what_training_drew(small_dataset, tmp_path):
     drawn = {}
@@ -494,7 +486,6 @@ def test_an_unpaired_run_goes_anywhere_and_says_where(small_dataset, tmp_path):
     _, summary = run(picked("Tesla T4"), small_dataset, 42, "cpu", tmp_path, log=quiet)     # health, debugging
     assert summary["device"] == "cpu" and summary["gpu"] is None
 
-# --- the training regime (M6-2) ---------------------------------------------------------
 
 WINDOW = CONFIG["protocol"]["block_window_hours"]
 
@@ -591,7 +582,6 @@ def test_the_command_line_refuses_an_unknown_regime(small_dataset, tmp_path, fak
               "--config", str(tmp_path / "bad.yaml"), "--out", str(tmp_path / "config")])
     assert not (tmp_path / "flag").exists() and not (tmp_path / "config").exists() and fake_wandb == []
 
-# --- resuming a run at an epoch boundary (M6-2) -----------------------------------------
 
 class SessionLost(Exception):
     """A Colab session ending in the middle of a run."""

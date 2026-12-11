@@ -1,4 +1,4 @@
-"""BRITS, the learned baseline (M3-3): the model, what it may see, training, scoring and the record."""
+"""BRITS, the learned baseline: the model, what it may see, training, scoring and the record."""
 import json
 
 import numpy as np
@@ -20,7 +20,6 @@ def untrained(seed=0):
     torch.manual_seed(seed)
     return BRITS()
 
-# --- the time gaps ----------------------------------------------------------------------
 
 def test_time_gaps_by_hand():
     seen = torch.tensor([1, 0, 0, 1, 0, 1, 1, 0], dtype=torch.float32)        # one variable, 8 hours
@@ -39,7 +38,6 @@ def test_time_gaps_come_from_the_mask_brits_is_given(monkeypatch):
     assert len(used) == 2                                   # once per direction
     assert torch.equal(used[0], torch.as_tensor(cond)) and torch.equal(used[1], torch.as_tensor(cond).flip(1))
 
-# --- what the model may see -------------------------------------------------------------
 
 def test_output_shape_and_visible_values_kept():
     values, mask = random_batch()
@@ -73,7 +71,6 @@ def test_patients_do_not_affect_each_other():
     other[1] += 3.0
     assert np.array_equal(impute(model, other, mask, "cpu")[0], expected[0])
 
-# --- training ---------------------------------------------------------------------------
 
 def test_training_lowers_the_loss_and_keeps_the_best_val_weights(small_dataset):
     model, curve, best_epoch = train(small_dataset, 42, "cpu", max_epochs=6)
@@ -106,7 +103,6 @@ def test_same_seed_same_result_different_seed_different_result(small_dataset):
     assert all(torch.equal(runs[0][k], runs[1][k]) for k in runs[0])
     assert not all(torch.equal(runs[0][k], runs[2][k]) for k in runs[0])
 
-# --- scoring and the record -------------------------------------------------------------
 
 def test_scores_have_the_baselines_layout(small_dataset):
     model = untrained()
@@ -176,8 +172,8 @@ def test_recorded_learned_baseline_beats_forward_fill():
 
 @pytest.mark.skipif(not LEARNED_PATH.exists(), reason="results/learned_baseline.json not written yet")
 def test_recorded_learned_baseline_is_scored_on_the_recorded_baselines_holdouts():
-    # baselines.json is rewritten in seconds and this record in an hour: a protocol change must
-    # not leave the two side by side (M7-2) scored on different holdouts.
+    # baselines.json is rewritten in seconds and this record in an hour: a protocol change must not
+    # leave the two scored on different holdouts.
     record = json.loads(LEARNED_PATH.read_text())
     floor = json.loads(RESULTS_PATH.read_text())
     per_seed = [record["per_seed"][str(seed)]["scores"] for seed in record["seeds"]]

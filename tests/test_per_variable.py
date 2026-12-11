@@ -31,7 +31,6 @@ def fake_store(features, shift):
 def features(small_dataset):
     return [str(f) for f in small_dataset["features"]]
 
-# --- statistics ---------------------------------------------------------------------------------
 
 def test_ranks_give_ties_their_mean_rank():
     assert ranks([3.0, 1.0, 2.0, 2.0]).tolist() == [4.0, 1.0, 2.5, 2.5]
@@ -49,7 +48,7 @@ def test_spearman_is_reproducible():
 
 def test_spearman_records_the_seed_its_p_value_was_drawn_with():
     x, y = np.random.default_rng(0).normal(size=(2, 10))
-    assert spearman(x, y, permutations=50)["seed"] == 9                  # PERMUTATION_SEED (M10-1 review)
+    assert spearman(x, y, permutations=50)["seed"] == 9                  # PERMUTATION_SEED
     other = spearman(x, y, permutations=50, seed=3)
     assert other["seed"] == 3 and other == spearman(x, y, permutations=50, seed=3)
 
@@ -64,7 +63,6 @@ def test_seed_flip_test_by_hand():
     even = seed_flip_test([{s: -1.0 for s in seeds}, {s: 1.0 for s in seeds}])      # 1 gain, 1 harm: |0| always reached
     assert (even["gains"], even["harms"]) == (1, 1) and even["p"] == 1.0
 
-# --- autocorrelation ----------------------------------------------------------------------------
 
 def test_autocorrelation_is_one_hour_apart_and_needs_enough_pairs(small_dataset):
     dataset = copy.deepcopy(small_dataset)
@@ -123,7 +121,6 @@ def test_the_committed_record_is_the_stores(set_a):
     assert rows["TroponinT"]["held_out"] == 30 and "few targets" not in rows["TroponinT"]["flags"]
     assert "few targets" in rows["TroponinI"]["flags"]
 
-# --- the record ---------------------------------------------------------------------------------
 
 # Ext 1+2's seed wobble, 0.001 · (−2..2), gives every Ext 1+2 − base Δ an SE of 0.001 · 1.581 / √5 = 0.000707, so
 # its 95% CI half-width is 2.776 · 0.000707 = 0.00196. K's −0.001 clears 1 SE but not 2 or the CI; Mg's +0.0002 is
@@ -205,7 +202,6 @@ def test_the_markdown_marks_what_not_to_trust(record):
     assert "**−0.0500 ± 0.0007 (−10.0%)**" in text                  # HR's separated gain is bold
     assert "| 0.0000 ± 0.0007 (+0.0%) |" in text and "**0.0000 ±" not in text     # an unseparated 0 is not
 
-# --- post-hoc: without the patients whose record holds a known bad value -------------------------
 
 def medians_for(store, small_dataset, tmp_path):
     """A saved median for every run, and the store rewritten so each run's MAE is its median's."""
@@ -270,7 +266,6 @@ def test_post_hoc_has_no_delta_where_every_held_out_value_was_left_out(features)
     json.dumps(row, allow_nan=False)
     assert variable_row(store, "HR", 1.0, clean)["contrasts"]["best"]["without_bad_value_patients"] is not None
 
-# --- the figures --------------------------------------------------------------------------------
 
 def test_the_figures_are_drawn(record):
     pytest.importorskip("matplotlib")                               # only with the plots group
