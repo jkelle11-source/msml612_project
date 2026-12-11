@@ -205,7 +205,7 @@ trains one sweep cell again from the ablation's commit, into a folder of its own
 reproduces the sweep's numbers exactly (`--compare`). If it does not, the sweep's value is trained
 again in each study rather than reused.
 
-On Colab's G4 runtime, as the sweep's notebooks (`notebooks/M7-1_Full_Sweep_*.ipynb`) do it, with
+On Colab's G4 runtime, as the sweep's notebooks (`notebooks/runs/M7-1_Full_Sweep_*.ipynb`) do it, with
 the sweep's folder added to My Drive as a shortcut (`SWEEP`; read only, nothing is written to it) and
 a copy of the dataset on Drive (`DATASET`), the one the sweep trained on, whose SHA-256 the first
 cell checks:
@@ -273,11 +273,11 @@ At 8–9 compute units an hour, about 450–510 units.
 
 **How it ran (Nov 30 to Dec 1).** Colab's A100 runtime was unavailable when the ablation was due, so
 it ran on RunPod, on the same GPU (`NVIDIA A100-SXM4-80GB`, TF32 on) and from the same `COMMIT`, with
-no change to the code: `notebooks/M8-1_Ablation_1.ipynb` is the RunPod version of the cells above.
+no change to the code: `notebooks/runs/M8-1_Ablation_1.ipynb` is the RunPod version of the cells above.
 Three pods, one per study, ran at once and shared one network volume at `/workspace`, which held the
 dataset (its SHA-256 checked), the sweep's `ext1+2_random_seed42` for the rerun check, and `OUT`. Each
 pod ran its study as a detached job logging to `/workspace/logs`, and
-`notebooks/M8-1_Ablation_<study>.ipynb` is each pod's notebook as it ran. The `steps` pod ran the
+`notebooks/runs/M8-1_Ablation_<study>.ipynb` is each pod's notebook as it ran. The `steps` pod ran the
 rerun check first, and it reproduced the sweep's run exactly: the same final weights, training history
 and medians on both holdouts, byte for byte. So the sweep's runs stand as each study's third value.
 
