@@ -2,7 +2,7 @@
 
 These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short, and the conformal gate's section followed on Dec 10. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, The headline table" still finds it. The text is as it was, apart from its links.
 
-## The headline table (M7-2)
+## The headline table
 
 ```text
 uv run python -m diffusion.headline                   # writes results/headline.json and results/headline.md
@@ -148,7 +148,7 @@ holdout, that the committed record gives Table 2's numbers, and that only separa
 filled; 7 deliberately broken versions of the module each fail a test.
 
 
-## The ablation (M8-1)
+## The ablation
 
 `diffusion/ablation.py` trains and scores M8-1's three one-factor studies (PROJECT_PLAN §5): not a
 grid, each moves one setting away from the sweep's at seeds 42–44, every other setting the sweep's.
@@ -182,7 +182,7 @@ report says so (PROJECT_PLAN §8, Limitations; settled at the review of #64).
 The sweep's own value of each setting (64, 50, 2) is not trained again: the sweep's runs at seeds
 42–44 are those cells, so each study trains its other two values. Each value trains into
 `<out>/<study>_<value>` (e.g. `<out>/d_model_128`) through the sweep's driver, `sweep.sweep`, so
-everything [Running the paired sweep](sweep.md#running-the-paired-sweep-m6-2) says holds: a lost session's run
+everything [Running the paired sweep](sweep.md#running-the-paired-sweep) says holds: a lost session's run
 goes on from its checkpoint, every run trains and is scored on `protocol.paired_gpu` from committed
 code, and each folder's `sweep.json` holds its tag and commit. Every value's run of a cell has the
 cell's name (`ext1+2_random_seed42`), so on wandb each is also tagged with its study and value
@@ -401,7 +401,7 @@ random regime, the second read's label dropped or inverted, the steps near pure 
 each fail one too.
 
 
-## Inference latency (M8-2)
+## Inference latency
 
 How long each setting takes to impute a patient, against its test MAE: the runtime result PROJECT_PLAN
 §7 leads with. `diffusion/latency.py` times one batch of the frozen scoring pass (`EvalSampler`: 16
@@ -437,7 +437,7 @@ a few percent when measured on the same kind of machine.
 ablation's seeds, so Ext 1+2 at d_model 64 has one value, the sweep's runs at those seeds): the
 variants from `results/sweep.json`, d_model from `results/ablation.json`. The T points use the MAE
 without the 12 test patients with a known bad value, all three, since two impossible pH readings blow up
-T 100's and T 200's MAE over all patients ([Caveat: the T table](#the-ablation-m8-1)). The figure's two
+T 100's and T 200's MAE over all patients ([Caveat: the T table](#the-ablation)). The figure's two
 panels share the time axis, from 0, and have one MAE axis each.
 
 **The result** ([`results/latency_interpretation.md`](../results/latency_interpretation.md)): on RunPod's
@@ -455,7 +455,7 @@ the cross-check and × base; an unfinished record refused; the table and the fig
 refused off the GPU and over an existing record. Fourteen deliberately broken versions each fail a test.
 
 
-## Reconstructed trajectories (M7-3)
+## Reconstructed trajectories
 
 Five test patients by HR, serum sodium and GCS, imputed by Ext 1+2 (PROJECT_PLAN §3.5: the lowest
 mean test MAE, not separated from base) against mean imputation and forward fill, on the frozen 10%
@@ -507,7 +507,7 @@ The figure test checks which data each curve and marker draws, and is skipped wh
 missing (`uv run --group plots pytest` includes it).
 
 
-## Per-variable analysis (M9-2)
+## Per-variable analysis
 
 Each of the 35 variables' test MAE at 10% (random holdout, random regime, seeds 42–46), for the best
 variant (Ext 1+2, "lowest mean test MAE, not separated from base") against base, and Ext 2's effect, alone
@@ -576,7 +576,7 @@ scoring's, and giving no Δ (not NaN) where every held-out value was left out; a
 matplotlib is installed.
 
 
-## The final results table (M9-1)
+## The final results table
 
 The table the report and slides cite: [`results/final.md`](../results/final.md) (generated, with
 `results/final.json`). It is M7-2's headline table with each variant's best config from the ablation
@@ -609,7 +609,7 @@ the sweep's GPU, with TF32 as the protocol sets it and the scoring's 100 draws a
   Two settings that each pass alone were never trained together, so they are refused rather than
   combined. A variant the ablation didn't train keeps the sweep's config. The table lists every contrast
   the rule read, each with its planned read without the 12 beside it, and notes that T's reads over all
-  patients are blown up by the two pH entries ([Caveat: the T table](#the-ablation-m8-1)).
+  patients are blown up by the two pH entries ([Caveat: the T table](#the-ablation)).
 - **The result:** only Ext 1+2 moves, to d_model 128 (−0.0048 ± 0.0010 against 64, 95% CI −0.0091 to
   −0.0005). d_model 256 passes too, but 256 − 128 is +0.0010 ± 0.0009, so the cheaper 128 stays. The row
   comes from the ablation's runs at seeds 42–44 and is paired only with Ext 1+2 at 64 on the same seeds.
@@ -630,7 +630,7 @@ record that is not of the store or the runs' scoring refused; the inference rows
 counts and caveats, a gain included.
 
 
-## The conformal gate (M8-3)
+## The conformal gate
 
 PROJECT_PLAN §4.3 attempts the conformal stretch only if the combined model is stable with test MAE
 ≤ ~0.24 @10% by the end of Week 8. **Decided Nov 26, all three agreeing: go.** Ext 1+2's test MAE @10%
@@ -641,7 +641,7 @@ five runs trained the full 200 epochs and passed their 500-step health checks.
 patient-level calibration/test split, 90% intervals, started after `M8-2`'s plot.
 
 
-## Conformal intervals (M9-3)
+## Conformal intervals
 
 PROJECT_PLAN §4.3's stretch, run after the gate: 90% intervals around Ext 1+2's posterior, post hoc from
 each run's final weights, with no retraining. The table is [`results/conformal.md`](../results/conformal.md)
@@ -743,15 +743,15 @@ holdout's visible values given to the model; identical files when drawn twice; a
 weights refused; a holdout already drawn skipped). Deliberately broken versions each fail a test.
 
 
-## Uncertainty fan plots (M10-1)
+## Uncertainty fan plots
 
 The figure is [`results/fan_plots/fan_plots.png`](../results/fan_plots/fan_plots.png) (and `.pdf`), with
 its record [`fan_plots.json`](../results/fan_plots/fan_plots.json). It shows the same five test patients and
-three variables as [Reconstructed trajectories](#reconstructed-trajectories-m7-3) (HR, serum sodium and
+three variables as [Reconstructed trajectories](#reconstructed-trajectories) (HR, serum sodium and
 GCS), so the two figures can be read side by side, from Ext 1+2 at d_model 64, seed 42: the run whose 50
 posterior draws M9-3's sampling pass kept (`draws_test_random_0.1.npy`). Each panel, in clinical units,
 shows the visible values (filled dots), the held-out values (open rings), 20 of the draws, the posterior
-mean, and [M9-3's 90% conformal band](#conformal-intervals-m9-3), mu ± qhat (sigma + eps) at every hidden hour, pinched to the value at
+mean, and [M9-3's 90% conformal band](#conformal-intervals), mu ± qhat (sigma + eps) at every hidden hour, pinched to the value at
 every visible one.
 
 The band's qhat is M9-3's patient-level cutoff (the 90% rule, `eval.conformal`), calibrated on every

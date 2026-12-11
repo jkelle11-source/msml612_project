@@ -2,11 +2,11 @@
 
 These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, Running the paired sweep" still finds it. The text is as it was, apart from its links.
 
-## Running the paired sweep (M6-2)
+## Running the paired sweep
 
 `diffusion/sweep.py` is the driver that trains and scores the paired sweep (PROJECT_PLAN §3.3).
 A cell is a regime, a variant and a seed. The config's `sweep` block names each regime's variants
-([Training regimes](training.md#training-regimes-m6-2)), and the seeds are `protocol.run_seeds`:
+([Training regimes](training.md#training-regimes)), and the seeds are `protocol.run_seeds`:
 
 ```yaml
 sweep:
@@ -27,7 +27,7 @@ it, so `--variants ext2` never trains a block-aware ext2; with `--regime` it tak
 `<out>/<run name>`, the driver:
 
 1. trains it with `run(..., paired=True, resume=True)`, tagged with `--tag`. A run a lost session
-   stopped goes on from its last checkpoint ([Resuming a run](training.md#launching-a-run-m3-1)); a finished
+   stopped goes on from its last checkpoint ([Resuming a run](training.md#launching-a-run)); a finished
    one is kept, once its saved config is checked to be the cell's and, in a paired sweep, the GPU
    it trained on the paired one (an `--unpaired` session's run in the folder is refused: move it
    out, and the cell is trained again);
@@ -78,9 +78,9 @@ drive.flush_and_unmount()   # before ending the session yourself
 | M8-4's control, if triggered | `--tag sweep --out <Drive>/sweep --regime block-aware --variants ext1blind --seeds 42 43 44 --holdouts block` | 3 | about 4.5 |
 | M8-4's grid check, if triggered | `--tag sweep --out <Drive>/sweep --regime block-aware --variants base ext1 --seeds 42 43 44 --holdouts offgrid` | 6 scorings, no training | about 3.9 |
 
-The hours are the timing test's ([The timing test](gpu_timing.md#the-timing-test-m6-2)). The sweep's 67.5 h
+The hours are the timing test's ([The timing test](gpu_timing.md#the-timing-test)). The sweep's 67.5 h
 includes base's ten 50% and 90% scoring passes (about 6.5 h), which run after the driver, and the
-finished sweep measured 67.5 h ([The run manifest](#the-run-manifest-m7-1)). Then
+finished sweep measured 67.5 h ([The run manifest](#the-run-manifest)). Then
 `uv run python -m diffusion.results --tag dry-run --seeds 42 43` collects and checks the runs
 (below), and
 `--compare` checks the rerun:
@@ -109,11 +109,11 @@ uncommitted changes (`uncommitted` against a scratch git repository: changed and
 files named, untracked ones not); and `--compare` naming what differs.
 
 
-## Paired sweep checks (M6-2)
+## Paired sweep checks
 
 The parts of M6-2's harness that show its runs are paired and keep their numbers: pairing
 hashes, the paired GPU, and the results store. The driver, `diffusion.sweep`
-([Running the paired sweep](#running-the-paired-sweep-m6-2)), calls `run()` and `score()` with
+([Running the paired sweep](#running-the-paired-sweep)), calls `run()` and `score()` with
 `paired=True` (`--paired` on either command line), and `diffusion.score.attach_to_wandb` after
 every `score()`, since the store reads wandb.
 
@@ -212,7 +212,7 @@ Tests:
   `attach_to_wandb` stored, with one relabeled to another seed caught by its data-order hash.
 
 
-## The run manifest (M7-1)
+## The run manifest
 
 The finished sweep has two records. `results/sweep.json`, the results store above, holds each
 run's scores from wandb. `results/sweep_manifest.json` holds what the store does not: each run's
@@ -260,7 +260,7 @@ Tests (`tests/test_manifest.py`): an entry worked out by hand, each refusal, a r
 steps run through `diffusion.score`'s real command line, and one real sweep run when its folder is here.
 
 
-## Ext 1's attribution checks (M6-3)
+## Ext 1's attribution checks
 
 PROJECT_PLAN §4.1 fixed two checks on Ext 1 before any result. They run in M8-4 only if M7-2 finds
 that Ext 1's block-aware contrast with base separates from zero. Going from base to Ext 1 adds the
@@ -325,7 +325,7 @@ is `eval.OffGridBlockEvalMasker`. It has `BlockEvalMasker`'s per-patient count (
   the frozen holdout and sampler, and a `model.pt` that is no longer the weights scored.
 
 M8-4 runs both checks through M6-2's driver, in the sweep's folder under the sweep's tag
-([Running the paired sweep](#running-the-paired-sweep-m6-2)). The first line below trains Ext
+([Running the paired sweep](#running-the-paired-sweep)). The first line below trains Ext
 1-blind in the block-aware regime at seeds 42–44 and scores it on the block holdout; the second
 scores M7's block-aware base and Ext 1 runs at those seeds off the grid, training nothing (6
 passes, each checked against its run's final weights, resumable and added to wandb); and the Python

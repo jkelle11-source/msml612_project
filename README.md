@@ -127,7 +127,7 @@ after M4-1 (`protocol.paired_gpu`, `protocol.tf32`, `train.regime`, ...), which 
 configs predate.
 ³ Also reads M9-3's posterior files in those run folders. `diffusion.posterior` draws them on a GPU,
 about 15 min per run and holdout at d_model 64 and 22 min at d_model 128 on the A100
-([Conformal intervals](Docs/results.md#conformal-intervals-m9-3)).
+([Conformal intervals](Docs/results.md#conformal-intervals)).
 
 **Getting the run folders.** The trained weights and every file the ¹ and ³ commands read are public on
 Google Drive; no sign-in is needed. Download each item into `outputs/` (git-ignored), then restore it from
@@ -169,7 +169,7 @@ uv run python -m diffusion.ablation --study d_model --tag repro --seeds 42 --out
 **Tolerance.** On an `NVIDIA A100-SXM4-80GB` with TF32 on, the paired GPU, a cell reproduces its number
 to the last digit. M8-1's rerun check did exactly this from a fresh clone on RunPod: it retrained the
 sweep's Ext 1+2 at seed 42 and got the same final weights, training history and imputations, byte for
-byte ([The ablation](Docs/results.md#the-ablation-m8-1)). On any other GPU, or the CPU, add `--unpaired` to either
+byte ([The ablation](Docs/results.md#the-ablation)). On any other GPU, or the CPU, add `--unpaired` to either
 command (each refuses to start anywhere else). Float rounding then differs from the first optimizer
 step, so expect a number about as far from the table's as one seed is from another (SD 0.001–0.006),
 not the same one. Set `WANDB_MODE=disabled` to run without a wandb account. A paired run also refuses
@@ -187,7 +187,7 @@ uv run python -m diffusion.sweep --compare outputs/sweep --out outputs/repro --r
 On the paired GPU every cell should print "the same numbers"; on any other, every cell differs a
 little. The tables in step 1 do not read these runs. They read `results/sweep.json`, the results store
 `diffusion.results --tag sweep` collected from wandb for the sweep's 30 paired runs
-([Paired sweep checks](Docs/sweep.md#paired-sweep-checks-m6-2)), and the store takes only paired runs logged to
+([Paired sweep checks](Docs/sweep.md#paired-sweep-checks)), and the store takes only paired runs logged to
 wandb, so an `--unpaired` run never reaches it.
 
 ---
@@ -277,15 +277,15 @@ sections by name, as in "README, The ablation": each name below links to that se
   With both `None` the model is the reproduced base CSDI.
 - **[Reused CSDI implementation](Docs/method.md#reused-csdi-implementation)**: what is reused unchanged,
   and each adaptation ([summary below](#reused-csdi-implementation)).
-- **[Extension 1: MissingnessEncoder](Docs/method.md#extension-1-missingnessencoder-m4-2)**: Ext 1's
+- **[Extension 1: MissingnessEncoder](Docs/method.md#extension-1-missingnessencoder)**: Ext 1's
   dual-axis attention encoder of the conditioning mask, its output gated from 0 so it starts as base
   (PROJECT_PLAN §4.1), its toggle (`--use_mask_embedding`), and its overfit sanity check
   (`diffusion.overfit`).
-- **[Extension 2: ContinuousTimeEncoding](Docs/method.md#extension-2-continuoustimeencoding-m5-2)**: Ext 2's
+- **[Extension 2: ContinuousTimeEncoding](Docs/method.md#extension-2-continuoustimeencoding)**: Ext 2's
   Time2Vec encoding of each value's time since its feature was last recorded, computed from the
   conditioning mask and gated from 0 (PROJECT_PLAN §4.2), its toggle (`--use_time_encoding`), and its
   mechanical health check (`diffusion.ext2_health`).
-- **[The four variants](Docs/method.md#the-four-variants-m6-1)**: base, ext1, ext2 and ext1+2: how
+- **[The four variants](Docs/method.md#the-four-variants)**: base, ext1, ext2 and ext1+2: how
   `--variant` sets the two extension toggles, and how the variants of one seed start from the same shared
   weights.
 
@@ -298,68 +298,68 @@ sections by name, as in "README, The ablation": each name below links to that se
   paired.
 - **[Training](Docs/training.md#training)**: the training loop on the reused diffusion process (200 epochs,
   final weights kept), with its sections
-  [Training regimes](Docs/training.md#training-regimes-m6-2) (random and block-aware),
-  [Launching a run](Docs/training.md#launching-a-run-m3-1) (launching and resuming a run, `diffusion.run`),
-  [Experiment tracking](Docs/training.md#experiment-tracking-m3-2) (in wandb),
-  [Scoring a run](Docs/training.md#scoring-a-run-m4-1) (its final weights, with the frozen 100-draw
+  [Training regimes](Docs/training.md#training-regimes) (random and block-aware),
+  [Launching a run](Docs/training.md#launching-a-run) (launching and resuming a run, `diffusion.run`),
+  [Experiment tracking](Docs/training.md#experiment-tracking) (in wandb),
+  [Scoring a run](Docs/training.md#scoring-a-run) (its final weights, with the frozen 100-draw
   sampler, `diffusion.score`) and
-  [The reproduction gate](Docs/training.md#the-reproduction-gate-m4-1) (`diffusion.gate`): base CSDI
+  [The reproduction gate](Docs/training.md#the-reproduction-gate) (`diffusion.gate`): base CSDI
   reached 0.222 ± 0.004 MAE @10% over seeds 42–44, within the 0.24 bar.
-- **[Health runs](Docs/training.md#health-runs-m5-3)**: single-seed health runs of base, Ext 1 and Ext 2
+- **[Health runs](Docs/training.md#health-runs)**: single-seed health runs of base, Ext 1 and Ext 2
   (finite, learning, no collapse or explosion), recorded from wandb by `diffusion.health` in
   `results/health_seed42.json`.
 
 **[`Docs/sweep.md`](Docs/sweep.md): the paired sweep**
 
-- **[Running the paired sweep](Docs/sweep.md#running-the-paired-sweep-m6-2)**: the driver that trains and
+- **[Running the paired sweep](Docs/sweep.md#running-the-paired-sweep)**: the driver that trains and
   scores the paired sweep's 30 cells (`diffusion.sweep`): which cells run, how a lost session resumes, the
   paired-GPU and commit guards, and running it on Colab.
-- **[Paired sweep checks](Docs/sweep.md#paired-sweep-checks-m6-2)**: how the sweep's results store
+- **[Paired sweep checks](Docs/sweep.md#paired-sweep-checks)**: how the sweep's results store
   (`diffusion.results`) checks every run before it counts: pairing hashes, GPU, TF32, the frozen sampler
   and holdout, and the rerun check that a cell reproduces.
-- **[The run manifest](Docs/sweep.md#the-run-manifest-m7-1)**: `results/sweep_manifest.json`: every sweep
+- **[The run manifest](Docs/sweep.md#the-run-manifest)**: `results/sweep_manifest.json`: every sweep
   run's weights hash, GPU, commit and gates, written by `diffusion.manifest` from the sweep's folder.
-- **[Ext 1's attribution checks](Docs/sweep.md#ext-1s-attribution-checks-m6-3)**: Ext 1-blind and the
+- **[Ext 1's attribution checks](Docs/sweep.md#ext-1s-attribution-checks)**: Ext 1-blind and the
   off-grid block holdout, built ahead of need for PROJECT_PLAN §4.1's control and grid check. Neither ran:
   Ext 1's block contrast did not separate (M7-2).
 
 **[`Docs/results.md`](Docs/results.md): how each table and figure is made**
 
-- **[The headline table](Docs/results.md#the-headline-table-m7-2)**: the paired 5-seed table
+- **[The headline table](Docs/results.md#the-headline-table)**: the paired 5-seed table
   (`diffusion.headline`, [`results/headline.md`](results/headline.md)): each variant's mean ± SE, its
   paired Δ vs base ± SE with the 95% CI, both holdouts and both training regimes, each extension's gate,
   and the post-hoc read without the 12 test patients with known bad values. No extension separates as a
   gain.
-- **[The ablation](Docs/results.md#the-ablation-m8-1)**: the one-factor studies on Ext 1+2 at seeds 42–44,
+- **[The ablation](Docs/results.md#the-ablation)**: the one-factor studies on Ext 1+2 at seeds 42–44,
   run on RunPod's A100: d_model 64/128/256, diffusion steps T 50/100/200 and mask-encoder layers 1/2/3, the
   last also on Ext 1 in the block-aware regime (`diffusion.ablation`, `diffusion.ablation_table`,
   [`results/ablation.md`](results/ablation.md)). Its "Caveat: the T table" is about the two pH entries
   that blow up T's reads over all test patients.
-- **[Inference latency](Docs/results.md#inference-latency-m8-2)**: seconds per patient for each variant,
+- **[Inference latency](Docs/results.md#inference-latency)**: seconds per patient for each variant,
   d_model and T, and the MAE-vs-inference-time figure (`diffusion.latency`, `diffusion.latency_plot`,
   [`results/latency.md`](results/latency.md)). The extensions add 0.3% to inference time; d_model 128 takes
   1.43 times as long for 0.0048 lower MAE.
-- **[Reconstructed trajectories](Docs/results.md#reconstructed-trajectories-m7-3)**: five test patients by
+- **[Reconstructed trajectories](Docs/results.md#reconstructed-trajectories)**: five test patients by
   HR, serum sodium and GCS, imputed by Ext 1+2 against mean imputation and forward fill
   (`diffusion.trajectories`, [`results/trajectories/`](results/trajectories/)).
-- **[Per-variable analysis](Docs/results.md#per-variable-analysis-m9-2)**: per-variable MAE for all 35
+- **[Per-variable analysis](Docs/results.md#per-variable-analysis)**: per-variable MAE for all 35
   variables, the top and bottom five, and the test of Ext 2's high-autocorrelation hypothesis, which is not
   supported (ρ = +0.22, p = 0.52) (`diffusion.per_variable`,
   [`results/per_variable.md`](results/per_variable.md)).
-- **[The final results table](Docs/results.md#the-final-results-table-m9-1)**: the table the report cites
+- **[The final results table](Docs/results.md#the-final-results-table)**: the table the report cites
   (`diffusion.final_table`, [`results/final.md`](results/final.md)): the headline table with each variant's
   best config from the ablation (only Ext 1+2 moves, to d_model 128: 0.2134 ± 0.0009) and its inference
   time.
-- **[The conformal gate](Docs/results.md#the-conformal-gate-m8-3)**: the go/no-go for the conformal stretch
+- **[The conformal gate](Docs/results.md#the-conformal-gate)**: the go/no-go for the conformal stretch
   (PROJECT_PLAN §4.3), decided Nov 26: go ([`results/conformal_gate.md`](results/conformal_gate.md)).
-- **[Conformal intervals](Docs/results.md#conformal-intervals-m9-3)**: 90% intervals around Ext 1+2's
+- **[Conformal intervals](Docs/results.md#conformal-intervals)**: 90% intervals around Ext 1+2's
   posterior, calibrated by patient on 1,000 splits of the test patients (`diffusion.posterior`,
   `diffusion.conformal`, [`results/conformal.md`](results/conformal.md)). Patient coverage is 89.9–90.1% on
   every run. At d_model 64, against the plain score, studentizing narrows the interval 22% (random) and 12%
   (block) at the same coverage. The width target, narrower than 2 × RMSE, is not met on the random holdout;
   on block it is met over all patients only through the 12 test patients with a known bad value, so it is
   not asserted.
-- **[Uncertainty fan plots](Docs/results.md#uncertainty-fan-plots-m10-1)**: the five trajectory patients by
+- **[Uncertainty fan plots](Docs/results.md#uncertainty-fan-plots)**: the five trajectory patients by
   HR, serum sodium and GCS, with 20 posterior draws from Ext 1+2 and M9-3's 90% conformal band, calibrated
   without the five plotted patients (`diffusion.fan_plot`, [`results/fan_plots/`](results/fan_plots/)). Its
   qhat is 2.311, from the other 794 scored test patients; 40 of the 43 plotted held-out values fall inside
@@ -372,11 +372,11 @@ sections by name, as in "README, The ablation": each name below links to that se
 - **[Baselines](Docs/baselines.md#baselines)**: mean imputation and forward fill (`eval.baselines`) and
   BRITS, the learned baseline (`models.brits`), each scored on both frozen holdouts
   (`results/baselines.json`, `results/learned_baseline.json`), with its section
-  [Learned baseline: BRITS](Docs/baselines.md#learned-baseline-brits-m3-3).
+  [Learned baseline: BRITS](Docs/baselines.md#learned-baseline-brits).
 
 **[`Docs/gpu_timing.md`](Docs/gpu_timing.md): choosing the GPU**
 
-- **[The timing test](Docs/gpu_timing.md#the-timing-test-m6-2)**: how the paired GPU was picked: training
+- **[The timing test](Docs/gpu_timing.md#the-timing-test)**: how the paired GPU was picked: training
   and scoring of base and Ext 1+2 timed on Colab's T4, L4 and both A100 runtimes, with TF32 off and on
   (`diffusion.timing`, `results/timing/`). The sweep takes 322 h on the T4 and 66–89 h on an A100; G4's
   80 GB A100 with TF32 was picked.
@@ -407,7 +407,7 @@ no extra config.
 
 **Every run in a paired comparison trains and is scored on one GPU model: Colab's G4 runtime,
 an `NVIDIA A100-SXM4-80GB`, with TF32 on** (PROJECT_PLAN §3.3), picked by M6-2's timing test
-([The timing test](Docs/gpu_timing.md#the-timing-test-m6-2)). The rule was settled at the M5-3 review. It covers the M6 dry
+([The timing test](Docs/gpu_timing.md#the-timing-test)). The rule was settled at the M5-3 review. It covers the M6 dry
 run, the Week-7 sweep, and the Week-8 ablation and attribution checks: every variant, regime and
 seed. Deterministic kernels ([Training](Docs/training.md#training)) make reruns bit-identical only on one kind of
 GPU. On another, float rounding differs from the first optimizer step: base at seed 42, with the
@@ -422,7 +422,7 @@ it, and it has no TF32. It is also Colab's slowest GPU: the test puts the Week-7
 on it, against 67.5 h on the pick. An A100, L4 or H100 runs the denoiser's convolutions in TF32
 unless told not to (PyTorch's default: `torch.backends.cudnn.conv.fp32_precision` is `"tf32"` in
 torch 2.14.1). `protocol.tf32` tells it, the same for every run, in training and scoring; the
-pick turns it on ([The timing test](Docs/gpu_timing.md#the-timing-test-m6-2) says why). Josh, without student Colab
+pick turns it on ([The timing test](Docs/gpu_timing.md#the-timing-test) says why). Josh, without student Colab
 Pro, can get only the T4, so M8-4's runs need an account with Colab Pro.
 
 Check the GPU before launching:
@@ -435,9 +435,9 @@ It should print `NVIDIA A100-SXM4-80GB`, the name the guard compares, not the ru
 "G4". wandb records each run's GPU in
 its metadata, and `diffusion.health` copies it into its record. Since M6-2 every run and every
 scoring also records its GPU itself, and a paired run refuses to start on any GPU but
-`protocol.paired_gpu` ([Paired sweep checks](Docs/sweep.md#paired-sweep-checks-m6-2)). Health checks and debugging can run on any machine, but their
+`protocol.paired_gpu` ([Paired sweep checks](Docs/sweep.md#paired-sweep-checks)). Health checks and debugging can run on any machine, but their
 timings compare only with runs on the same machine
-([Health runs](Docs/training.md#health-runs-m5-3)).
+([Health runs](Docs/training.md#health-runs)).
 
 Colab notebook cells run Colab's own Python, not this environment, so launch project code
 with `uv run` from a shell cell:
@@ -512,10 +512,10 @@ What this does to our numbers:
 - **A visible bad pH can spread into other variables' guesses** in a model that predicts across
   features at the same hour. BRITS misses PaCO2 and PaO2 values next to a pH of 735 or 187 by up
   to 6,796 standardized units (the ‡ footnote under
-  [Learned baseline: BRITS](Docs/baselines.md#learned-baseline-brits-m3-3)). CSDI's feature attention does not
+  [Learned baseline: BRITS](Docs/baselines.md#learned-baseline-brits)). CSDI's feature attention does not
   (M4-1), but its temporal attention can carry a visible bad pH into the same patient's held-out
   pH values: seed 42 misses a pH of 7.33 by 153 standardized units three hours after a visible
-  735 (see [The reproduction gate](Docs/training.md#the-reproduction-gate-m4-1)).
+  735 (see [The reproduction gate](Docs/training.md#the-reproduction-gate)).
 
 ---
 
@@ -570,7 +570,7 @@ it. Tests: `tests/test_block_eval_masker.py`, including a golden fingerprint of 
 The off-grid block holdout, `eval.OffGridBlockEvalMasker` (M6-3; PROJECT_PLAN §4.1's grid
 check), has two more frozen keys: `protocol.offgrid_block_eval_masker_seed` (9090) and
 `protocol.offgrid_block_offset_hours` (1). It is the block holdout with its windows shifted off
-the 16-slot grid (see [Ext 1's attribution checks](Docs/sweep.md#ext-1s-attribution-checks-m6-3)).
+the 16-slot grid (see [Ext 1's attribution checks](Docs/sweep.md#ext-1s-attribution-checks)).
 
 The evaluation sampler is frozen the same way: `eval.EvalSampler` reads
 `protocol.eval_sampling_seed`, `protocol.eval_n_samples` and `protocol.eval_batch_size`
@@ -578,8 +578,8 @@ The evaluation sampler is frozen the same way: `eval.EvalSampler` reads
 
 `protocol.paired_gpu` (M6-2) names the one GPU model every paired run trains and is scored on
 (PROJECT_PLAN §3.3): `NVIDIA A100-SXM4-80GB`, Colab's G4 runtime, picked by M6-2's timing test
-([The timing test](Docs/gpu_timing.md#the-timing-test-m6-2)). A paired run refuses to start on any other GPU (see
-[Paired sweep checks](Docs/sweep.md#paired-sweep-checks-m6-2)).
+([The timing test](Docs/gpu_timing.md#the-timing-test)). A paired run refuses to start on any other GPU (see
+[Paired sweep checks](Docs/sweep.md#paired-sweep-checks)).
 
 `protocol.tf32` (M6-2) says whether CUDA computes float32 convolutions and matrix multiplies in
 TF32. It is `true`, as the timing test chose: on the paired GPU it takes nearly a quarter off the

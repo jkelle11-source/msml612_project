@@ -77,7 +77,7 @@ regenerating the file doesn't post duplicate runs.
 `name → guess(values, cond_mask)`, defaulting to the two baselines (`BASELINES`). Any model
 scored through them gets exactly this layout and these holdouts; the learned baseline below is.
 
-### Learned baseline: BRITS (M3-3)
+### Learned baseline: BRITS
 
 **This is BRITS, not the bi-GRU fallback.** The fallback was only for the case where BRITS
 couldn't be brought into our harness within the week (M3-3), and it could.
@@ -212,7 +212,7 @@ original code's version because CSDI's published numbers come from it.
 
 Any model that predicts across features at the same hour can be exposed the same way, so PaCO2
 and PaO2 join pH and Temp in M9-2's list of per-variable MAEs to flag. CSDI's feature attention
-turned out not to be (M4-1, [The reproduction gate](training.md#the-reproduction-gate-m4-1)); it carries a
+turned out not to be (M4-1, [The reproduction gate](training.md#the-reproduction-gate)); it carries a
 bad pH along pH instead.
 
 Tests:

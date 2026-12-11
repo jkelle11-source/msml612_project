@@ -13,7 +13,7 @@ training randomness its own stream, seeded from `(run_seed, stream, epoch)`:
 | Stream | Used for | In the training loop |
 | --- | --- | --- |
 | `streams.data_order` | shuffling | `DataLoader(..., shuffle=True, generator=streams.data_order)` |
-| `streams.train_masker` | conditioning/target split of each batch, in the regime's strategy ([Training regimes](#training-regimes-m6-2)) | `cond, target = streams.train_masker(mask)`; `cond` goes in `batch["gt_mask"]` |
+| `streams.train_masker` | conditioning/target split of each batch, in the regime's strategy ([Training regimes](#training-regimes)) | `cond, target = streams.train_masker(mask)`; `cond` goes in `batch["gt_mask"]` |
 | `streams.diffusion` | diffusion timestep and noise | `model(batch, generator=streams.diffusion)` |
 | global RNG | model init, dropout | `streams.seed_model_init()`, `streams.start_epoch(epoch)` |
 
@@ -45,7 +45,7 @@ Rules:
   with the same weights as an uninterrupted one. A run is resumed from its last checkpoint,
   taken after its last validated epoch, and redoes the epochs since. `run(..., resume=True)` does
   this (M6-2,
-  [Launching a run](#launching-a-run-m3-1)).
+  [Launching a run](#launching-a-run)).
 - **Evaluation noise is frozen.** `eval.EvalSampler` runs one evaluation pass of the reused
   sampler: `samples = EvalSampler.from_config()(model, values, mask, cond_mask)`, shape
   `(K, N, 48, D)`. It re-seeds a private generator with `protocol.eval_sampling_seed` at the
@@ -108,9 +108,9 @@ given, is called with a copy of each history record as it is made (M3-1); the ru
 and wandb (M3-2) does. `on_checkpoint(state)` is called at the end of every epoch with the epoch
 and the model's, optimizer's and schedule's states (`diffusion.run` writes one to disk after each
 validated epoch but the last), and `resume=state` goes on from one (M6-2,
-[Launching a run](#launching-a-run-m3-1)).
+[Launching a run](#launching-a-run)).
 
-### Training regimes (M6-2)
+### Training regimes
 
 `train.regime` in the config picks how a run trains and what its validation tracks (PROJECT_PLAN
 §3.1). `diffusion.train.REGIMES` maps each regime to its settings, and `diffusion.run --regime`
@@ -122,8 +122,8 @@ sets it:
 | `block-aware` | `mix` | `BlockEvalMasker`'s | base and Ext 1, and Ext 1-blind if M8-4 is triggered | `ext1_block-aware_seed42` |
 
 Test scoring is the same in both: every run is scored under both holdouts
-([Scoring a run](#scoring-a-run-m4-1)). Each regime is paired only within itself, and the store
-keeps them apart ([Paired sweep checks](sweep.md#paired-sweep-checks-m6-2)). At a seed, a block-aware run
+([Scoring a run](#scoring-a-run)). Each regime is paired only within itself, and the store
+keeps them apart ([Paired sweep checks](sweep.md#paired-sweep-checks)). At a seed, a block-aware run
 draws the same data order, diffusion draws and starting weights as a random-regime run of the
 same variant; only its train masks differ (tested). A config without `train.regime`, such as one
 saved before M6-2, is `random`, which is how those runs trained. An unknown regime is refused
@@ -162,7 +162,7 @@ Tests:
   deletes anything, and `--regime` recorded so a rerun of the saved config keeps it.
 - `tests/test_health.py`: a block-aware health record names the block holdout.
 
-### Launching a run (M3-1)
+### Launching a run
 
 ```text
 uv run python -m diffusion.run --seed 42
@@ -171,14 +171,14 @@ uv run python -m diffusion.run --seed 42
 `diffusion/run.py` trains one model from `configs/config.yaml` and a run seed, scores the
 validation split as it goes, and writes to `outputs/<run name>/` (git-ignored), e.g.
 `outputs/base_random_seed42/`, the run's name on wandb
-([Experiment tracking](#experiment-tracking-m3-2)). Options: `--device` (`cuda`, `mps`, `cpu`,
+([Experiment tracking](#experiment-tracking)). Options: `--device` (`cuda`, `mps`, `cpu`,
 default the first available), `--epochs` to override `train.epochs`, `--validate-every` to
 override `validation.every_n_epochs`, `--variant` to set the extension toggles
-([The four variants](method.md#the-four-variants-m6-1)), `--regime` to set `train.regime`
-([Training regimes](#training-regimes-m6-2)), `--config`, `--dataset`, `--out`, `--overwrite`,
+([The four variants](method.md#the-four-variants)), `--regime` to set `train.regime`
+([Training regimes](#training-regimes)), `--config`, `--dataset`, `--out`, `--overwrite`,
 `--resume` (below),
 `--wandb`, `--tag`, `--paired` (a sweep run: refused on any GPU but `protocol.paired_gpu`,
-[Paired sweep checks](sweep.md#paired-sweep-checks-m6-2)). The output folder must be empty or new, so two runs' files never mix; `--overwrite`
+[Paired sweep checks](sweep.md#paired-sweep-checks)). The output folder must be empty or new, so two runs' files never mix; `--overwrite`
 first deletes the files listed below from it, and nothing else.
 Everything is written while the run is going, so a stopped run keeps what it has done:
 
@@ -188,7 +188,7 @@ Everything is written while the run is going, so a stopped run keeps what it has
 | `history.jsonl` | one line per training step: `epoch`, `loss`, `grad_norm`, `lr` |
 | `curve.json` | one row per epoch: mean loss, largest gradient norm, training seconds, the epoch's `data_order_sha256`, `train_mask_sha256` and `diffusion_sha256` (M6-2), and `val_mae` / `val_rmse` / `val_seconds` when scored |
 | `model.pt` | weights after the latest scored epoch. The last epoch is always scored, so a finished run's are its final weights, the ones that are scored (no best-epoch checkpoint; PROJECT_PLAN §3.1). |
-| `summary.json` | the 500-step health report, the final val MAE, forward fill's val MAE, `below_forward_fill`, the `validation` settings (split, holdout, draws, batch size), the `gpu` it trained on and its `pairing` hashes (M6-2, [Paired sweep checks](sweep.md#paired-sweep-checks-m6-2)), `model_sha256`, the SHA-256 of the final `model.pt` (M6-2, checked by [`diffusion.score`](#scoring-a-run-m4-1)), and `wandb_run`, the run's path on wandb (`entity/project/id`; null when untracked) |
+| `summary.json` | the 500-step health report, the final val MAE, forward fill's val MAE, `below_forward_fill`, the `validation` settings (split, holdout, draws, batch size), the `gpu` it trained on and its `pairing` hashes (M6-2, [Paired sweep checks](sweep.md#paired-sweep-checks)), `model_sha256`, the SHA-256 of the final `model.pt` (M6-2, checked by [`diffusion.score`](#scoring-a-run)), and `wandb_run`, the run's path on wandb (`entity/project/id`; null when untracked) |
 | `checkpoint.pt` | the model, optimizer and learning-rate schedule, the epoch, the number of steps so far, the run's wandb path, and the device and GPU it was written on (M6-2), rewritten whole after every validated epoch but the last |
 
 **Resuming a run (M6-2).** `checkpoint.pt` is written beside itself and then renamed, so a
@@ -219,13 +219,13 @@ short, missing or cut short, a `history.jsonl` an epoch short, or a checkpoint f
 `mps` or from before checkpoints recorded the device, each start the run again and end as one never
 stopped, while a line cut short after the checkpoint resumes. A
 finished run is refused, and so is a run started with another config: give `--resume` the flags the
-run started with. [`diffusion.sweep`](sweep.md#running-the-paired-sweep-m6-2) resumes every run it finds
+run started with. [`diffusion.sweep`](sweep.md#running-the-paired-sweep) resumes every run it finds
 unfinished.
 
 **Validation while training is for tracking, not reporting.** Every `validation.every_n_epochs`
 epochs (and on the last), the run scores the val split's targets at 10% on the holdout its
 regime trains for, `EvalMasker`'s in the random regime and `BlockEvalMasker`'s in the block-aware
-one ([Training regimes](#training-regimes-m6-2)), exactly as the baselines are scored, using the median of `validation.n_samples` draws (default 5). The
+one ([Training regimes](#training-regimes)), exactly as the baselines are scored, using the median of `validation.n_samples` draws (default 5). The
 frozen protocol uses 100 draws (`eval.EvalSampler.from_config()`), but one draw over the 400 val
 patients takes about 130 s on MPS, so 100 would take hours. Fewer draws make the median
 noisier, which raises MAE slightly, so a tracked MAE below forward fill is a conservative claim.
@@ -240,7 +240,7 @@ values in Set A cause some (see [Dataset](../README.md#dataset)). The thresholds
 
 Run results and seam issues are recorded in [`Docs/M3_debug_log.md`](M3_debug_log.md).
 
-### Experiment tracking (M3-2)
+### Experiment tracking
 
 Every run also streams to wandb while it trains, so all three of us can watch any run from any
 machine: team **`DATA612`**, project **`msml612-csdi`**
@@ -268,7 +268,7 @@ a harness looping over it (M6-2) is tracked too. `tests/conftest.py` sets
 Runs are named `<variant>_<regime>_seed<seed>`, e.g. `base_random_seed42` or
 `ext1+2_random_seed46`, the same as their output folder, and tagged with the variant, regime and
 seed. The regime is the config's `train.regime`, `random` or `block-aware`
-([Training regimes](#training-regimes-m6-2)), e.g. `ext1_block-aware_seed42`. Every run of a variant, regime
+([Training regimes](#training-regimes)), e.g. `ext1_block-aware_seed42`. Every run of a variant, regime
 and seed gets the same name, so say what a run is for with `--tag` (repeatable; `tags=` on
 `run()`), e.g. `--tag gate`, `--tag sweep`, `--tag dry-run` or `--tag debug`, and filter on it
 in the workspace. What a run sends, all of it also in its `outputs/` files:
@@ -335,7 +335,7 @@ Tests:
 - `tests/test_forward_noising.py`: the schedule check described under
   [Reused CSDI implementation](method.md#reused-csdi-implementation).
 
-### Scoring a run (M4-1)
+### Scoring a run
 
 ```text
 uv run python -m diffusion.score outputs/base_random_seed42
@@ -367,7 +367,7 @@ Two files go into the run folder, named for what was scored:
 The MAE and RMSE are also added to the run's wandb summary (its `wandb_run`) under the baselines'
 keys, e.g. `random/0.1/test/mae`, so CSDI runs line up with the baselines in the runs table.
 Beside them go what the sweep's results store collects and checks (M6-2,
-[Paired sweep checks](sweep.md#paired-sweep-checks-m6-2)): the GPU (`random/0.1/test/gpu`), whether the pass
+[Paired sweep checks](sweep.md#paired-sweep-checks)): the GPU (`random/0.1/test/gpu`), whether the pass
 ran in TF32 (`.../tf32`, from the frozen `protocol.tf32`, which the pass applies), the sampler's
 and holdout's settings (`.../sampler.eval_n_samples`, `.../holdout_settings.eval_masker_seed`, ...)
 and the per-variable MAE (`.../per_variable_mae.HR`, ...).
@@ -379,7 +379,7 @@ A scoring pass draws all its noise from `EvalSampler`'s frozen generator, throug
 `EvalSampler.batches`, the same pass one batch at a time, so rescoring the same weights gives
 the same numbers bit for bit.
 
-### The reproduction gate (M4-1)
+### The reproduction gate
 
 ```text
 uv run python -m diffusion.gate outputs/base_random_seed42 outputs/base_random_seed43 outputs/base_random_seed44
@@ -397,7 +397,7 @@ the recorded MAE. Every departure of the runs' config from the repo's (upstream'
 setup) is listed in the record under `config_departures`.
 
 The record also carries the PaCO2/PaO2 check (`bad_values` per seed; see
-[Learned baseline](baselines.md#learned-baseline-brits-m3-3) for why): PaCO2's and PaO2's MAE and largest
+[Learned baseline](baselines.md#learned-baseline-brits) for why): PaCO2's and PaO2's MAE and largest
 miss, every PaCO2 or PaO2 target at an hour where the patient's pH is visible and bad, the
 pooled MAE and RMSE with and without the patients who show a bad value, and the five largest
 misses with their share of the squared error and any visible bad value of their own feature.
@@ -463,7 +463,7 @@ Tests:
   handing the model back.
 
 
-## Health runs (M5-3)
+## Health runs
 
 ```text
 uv run python -m diffusion.health bqoimtqw t504tr0f 8m16obhn \
@@ -498,7 +498,7 @@ All three runs are on one Apple M4 Pro (20-core GPU), validated every 25 epochs:
 | Ext 1 | `t504tr0f` | healthy | −0.159 | 7,570 s (+25%) | 338 s | 0.2433 |
 | Ext 2 | `8m16obhn` | healthy | −0.053 | 6,254 s (+3.4%) | 341 s | 0.2469 |
 
-Validation here is tracking only: 5 draws on the val split ([Launching a run](#launching-a-run-m3-1)),
+Validation here is tracking only: 5 draws on the val split ([Launching a run](#launching-a-run)),
 against forward fill's 0.4366. Each number is one seed, so they say nothing about whether either
 extension helps (PROJECT_PLAN §3.3).
 

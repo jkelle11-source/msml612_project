@@ -2,7 +2,7 @@
 
 These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, The timing test" still finds it. The text is as it was, apart from its links.
 
-## The timing test (M6-2)
+## The timing test
 
 On each GPU everyone who runs a paired run can get, after the setup above:
 
@@ -22,7 +22,7 @@ because a 200-epoch run makes 20 of them. Nothing is scored or sent to wandb.
 Base and Ext 1+2 are the sweep's cheapest and dearest variants. Ext 2's encoder adds about
 nothing to base, and Ext 1's is most of what Ext 1+2 adds, so the estimates cost ext2's runs at
 base's timings and ext1's (and ext1blind's) at Ext 1+2's (a slight overestimate). The cells costed
-are the config's `sweep.regimes`, the driver's ([Running the paired sweep](sweep.md#running-the-paired-sweep-m6-2)).
+are the config's `sweep.regimes`, the driver's ([Running the paired sweep](sweep.md#running-the-paired-sweep)).
 The record holds the GPU's exact name, the TF32 setting, the timings, and two estimates, with the
 counts they assume:
 

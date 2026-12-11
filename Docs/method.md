@@ -108,8 +108,8 @@ evaluation  model.evaluate(batch, n_samples, generator=...)   # frozen, via Eval
 
 An extension adds its module in `build_model`, computes its hook from `cond_mask` inside
 `forward` and `evaluate`, and hands it to `calc_loss` or `impute`. Extension 1 does this
-since M4-2 (see [Extension 1](#extension-1-missingnessencoder-m4-2)), and Extension 2 since
-M5-2 (see [Extension 2](#extension-2-continuoustimeencoding-m5-2)): M5-1 put its path in
+since M4-2 (see [Extension 1](#extension-1-missingnessencoder)), and Extension 2 since
+M5-2 (see [Extension 2](#extension-2-continuoustimeencoding)): M5-1 put its path in
 place, `forward` and `evaluate` computing δ from `cond_mask` and handing it to
 `self.time_encoder`, and M5-2 builds that encoder. Each hook is computed once per call and the
 same tensor is used at every reverse step, since it depends on the conditioning mask and not on
@@ -245,7 +245,7 @@ resulting `time_enc`; `EvalSampler` hands the model δ of `EvalMasker`'s and
 never computes δ.
 
 
-## Extension 1: MissingnessEncoder (M4-2)
+## Extension 1: MissingnessEncoder
 
 ```text
 uv run python -m diffusion.run --seed 42 --use_mask_embedding   # or model.use_mask_embedding: true
@@ -318,7 +318,7 @@ the four variants:
   `models.build_model` (each encoder built from the init-RNG state right after the shared parts)
   leaves Ext 1's starting weights where M4-2 had them, and Ext 1 at `c41b890` retrains bit for
   bit identically to Ext 1 at `dd787a5` over 500 steps. Its 200-epoch health run is healthy, with
-  its gate opened to −0.159 ([Health runs](training.md#health-runs-m5-3)).
+  its gate opened to −0.159 ([Health runs](training.md#health-runs)).
 - **Flags.** `--use_mask_embedding` on `diffusion.run`, or `model.use_mask_embedding: true`
   (default `false`), is Ext 1's only switch, independent of `--use_time_encoding`. With both on,
   the variant is `ext1+2` and a run is named `ext1+2_<regime>_seed<seed>`. Ext 1 has no config
@@ -327,7 +327,7 @@ the four variants:
   are `MissingnessEncoder`'s default. Its depth is `model.mask_encoder_layers` (M8-1): 2 layer
   pairs, the class's default, which every run before M8-1 was built with; a config saved before
   M8-1 has no such key and builds 2. M8-1's encoder-layers study varies it
-  ([The ablation](results.md#the-ablation-m8-1)).
+  ([The ablation](results.md#the-ablation)).
 - **Shapes.** `CSDI_base.get_mask_emb` gives the encoder the conditioning mask, permuted from
   upstream's `(B, K, L)` to our `(B, T, D)` = `(B, 48, 35)`. It returns `mask_emb`,
   `(B, T, D, d_model)` = `(B, 48, 35, 64)`, already scaled by its gate (`mask_encoder.gate` in
@@ -365,7 +365,7 @@ Tests:
   giving the same record.
 
 
-## Extension 2: ContinuousTimeEncoding (M5-2)
+## Extension 2: ContinuousTimeEncoding
 
 ```text
 uv run python -m diffusion.run --seed 42 --use_time_encoding   # or model.use_time_encoding: true
@@ -431,8 +431,8 @@ The config's two learning-rate drops both fall at epoch 2 of 3. Base is recorded
 `base_reference`, for scale.
 
 Ext 2's full 200-epoch health run is healthy, with its gate opened to −0.053
-([Health runs](training.md#health-runs-m5-3)). For composing it with Ext 1 in `M6-1`, see
-[Hand-off to the combined model](#extension-1-missingnessencoder-m4-2) in Extension 1's section,
+([Health runs](training.md#health-runs)). For composing it with Ext 1 in `M6-1`, see
+[Hand-off to the combined model](#extension-1-missingnessencoder) in Extension 1's section,
 which covers both hooks.
 
 Tests:
@@ -462,7 +462,7 @@ Tests:
   folders and giving the same record.
 
 
-## The four variants (M6-1)
+## The four variants
 
 One model, two independent toggles. A variant is nothing but its toggles: the shared parts are
 built and seeded the same way in all four, and each encoder is built from the same init-RNG
@@ -506,14 +506,14 @@ being there.
   later change to base fails the suite.
 - **`ext1+2` composes cleanly.** Its two hooks are separate additions to the denoiser input,
   computed from the same conditioning mask, and neither encoder reads the other (see
-  [Hand-off to the combined model](#extension-1-missingnessencoder-m4-2)). A 3-epoch run at
+  [Hand-off to the combined model](#extension-1-missingnessencoder)). A 3-epoch run at
   seed 42 on the same M4 Pro, through `diffusion.run` with both on (not logged to wandb):
   healthy over its first 500 steps (loss 0.506 in the first tenth, 0.316 in the last; one
   gradient spike, at step 16, where base's and Ext 2's short runs also spike, besides steps 5
   and 14), finite throughout, and both gates opened from 0 (`mask_encoder.gate` −0.052,
   `time_encoder.gate` −0.035). Its val MAE after 3 epochs, 0.4728 (5 draws), is above forward
   fill's 0.4366, as Ext 2's (0.4731) and base's (0.4824) are after the same short run
-  ([Extension 2](#extension-2-continuoustimeencoding-m5-2)): 525 steps is a plumbing check, not a
+  ([Extension 2](#extension-2-continuoustimeencoding)): 525 steps is a plumbing check, not a
   result. Josh's run of it on his own M4 Pro gave 0.4723 and gates −0.051 and −0.036; runs
   repeat bit for bit only on one machine, which is why every health run is on this one (M5-3).
 
