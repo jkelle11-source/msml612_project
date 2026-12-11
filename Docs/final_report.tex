@@ -56,9 +56,11 @@ of 0.2197 on standardized values, against 0.217 in the original paper. This is 5
 forward fill and 18\% lower than our run of BRITS, a recurrent neural network method. Neither
 extension gives a clear gain: no extension's 95\% confidence interval allows a gain larger than
 0.0053. The extensions add at most 0.3\% to inference time. Our best model is the combined model
-with a wider network (128 channels instead of 64), with an MAE of 0.2134 at 1.43 times the inference
-time of the default width. The base model was not trained at this width, so this gain comes from the
-larger network, not from the extensions. Finally, a patient-level conformal step turns the combined
+with a wider network (128 channels instead of 64): its MAE of 0.2134 is below the published 0.217,
+for 1.43 times the inference time of the default width and about the same training time. We credit
+this gain to the larger network; whether the extensions add more at this width is a direct next
+test. We also set out how to carry the model and its evaluation to missingness that depends on the
+patient's condition, using real gaps and Set~A's mortality labels. Finally, a patient-level conformal step turns the combined
 model's samples into 90\% intervals that meet their coverage target on unseen test patients and are
 22\% narrower than intervals that ignore the samples' spread.
 \end{abstract}
@@ -506,8 +508,8 @@ In the ablation (Table~\ref{tab:ablation}), widening the network is the only cha
 than at 64 by $-0.0048 \pm 0.0010$, with a 95\% CI that excludes zero, and its MAE over these three
 seeds, 0.2134, is below the published 0.217. 256 channels are also better than 64
 ($-0.0038 \pm 0.0007$), but not better than 128 (paired difference $+0.0010 \pm 0.0009$), so 128 is
-the best configuration. Base CSDI was not trained at 128 channels, so this gain belongs to the wider
-network, not to the extensions.
+the best configuration. Base CSDI was not trained at 128 channels, so we credit this gain to the
+wider network; Section~\ref{sec:discussion} weighs it against its cost and discusses what it means.
 
 More diffusion steps made the model worse. Over all test patients, two hidden pH values, in records
 that show the model an impossible pH reading, make the 100- and 200-step runs blow up (to an MAE of
@@ -583,6 +585,7 @@ does not fully use the trend between these sparse measurements.
 \end{figure}
 
 \subsection{Inference cost}
+\label{sec:inference-cost}
 
 Figure~\ref{fig:latency} plots test MAE against inference time per patient on an NVIDIA A100 GPU,
 imputing batches of 16 test patients with 100 samples each. Base CSDI takes 2.27 seconds per patient;
@@ -590,8 +593,8 @@ forward fill is effectively instant. The extensions add at most 0.3\%: they read
 values, which do not change while the model samples, so they run once per batch rather than at each
 of the 5,000 denoising calls (100 samples $\times$ 50 steps). In training, where every step hides new
 values, they cost more (Extension~1 $+32\%$, Extension~2 $+13\%$, both $+43\%$). Widening to 128
-channels takes 1.43 times as long, for the one clear gain in accuracy; 256 channels take 2.44 times as
-long for no further gain. Time grows in proportion to the number of diffusion steps, and more steps
+channels takes 1.43 times as long and gives the most accurate model; 256 channels take 2.44 times as
+long and are no more accurate (Section~\ref{sec:width-cost} weighs these costs). Time grows in proportion to the number of diffusion steps, and more steps
 made the model less accurate (Table~\ref{tab:ablation}).
 
 \begin{figure*}[t]
@@ -666,6 +669,132 @@ The misses are departures the visible values do not foreshadow: patient 137542's
 hour 14, between visible readings of 64 and 65, and patient 140743's GCS of 10 at hour 12 (between
 visible values of 7 and 8) and at hour 32 (a rise the visible values show only at hour 44).
 
+% =====================================================================================================
+\section{Discussion}
+\label{sec:discussion}
+% =====================================================================================================
+
+\subsection{Is the wider model worth its cost?}
+\label{sec:width-cost}
+
+Width 128 is the project's clearest gain, and Table~\ref{tab:width} sets it against both kinds of
+cost. We weigh it, and any change to the model, by three questions.
+
+\textbf{How often is each cost paid?} Training is paid once; inference is paid for every patient
+imputed. At 128 channels the model trained at a median of 10.0 seconds per epoch, against 10.5--11.1
+at 64 channels on the same GPU model, so a 200-epoch run still took about 0.6 to 0.8 hours. These
+times were logged by each run rather than measured in a controlled test, but they agree with the
+inference timing: at 64 channels each denoiser call is too small to keep the A100 busy, so a wider
+model puts idle capacity to work, and three times the weights costs far less than three times the
+time. Width's cost therefore falls on inference, the cost paid for every patient
+(Section~\ref{sec:inference-cost}). Our extensions have the opposite profile: their extra cost falls
+almost entirely on training, so once trained they are nearly free to deploy.
+
+\textbf{What does each unit of cost buy?} For that extra inference time, width 128 lowers the MAE by
+2.2\%, the largest gain in the project, with a 95\% CI that excludes zero, and puts the model 1.7\%
+below the published 0.217. Width 256 costs more still and buys nothing more, so 128 is the point
+worth paying for (Figure~\ref{fig:latency}). In absolute terms, imputing a patient's 48-hour
+record at 128 channels takes 3.2 seconds on one GPU, far less than the hour between rows of the
+record.
+
+\textbf{What does the gain do for the task the imputations serve?} MAE scores the filled values,
+but they exist to feed tools such as mortality predictors and early-warning scores
+(Section~\ref{sec:why}), so the decisive yardstick for any gain is how much it helps those tools. A
+downstream model reads every filled value, and width 128 gives it more accurate ones. Set~A, built
+for the 2012 challenge on predicting in-hospital mortality~\cite{silva2012}, records the outcome of
+every stay, so this is a direct experiment: train one mortality classifier on each model's
+imputations and compare their AUROC. It would express the 2.2\% in clinical terms, and it also
+scores imputations of real gaps, which have no true values to compare with (Section~\ref{sec:mnar}).
+
+\begin{table}[t]
+  \caption{Cost and accuracy of width: the combined model, seeds 42--44. Training: median epoch time
+  logged by each 200-epoch run (NVIDIA A100; not a controlled timing). Inference: seconds per
+  patient, as in Figure~\ref{fig:latency}. MAE: random holdout.}
+  \label{tab:width}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lcccc}
+    \toprule
+    Channels & Weights & Training (s/epoch) & Inference (s/patient) & MAE \\
+    \midrule
+    64           & 0.52M & 10.5--11.1 & 2.27                & 0.2182 \\
+    \textbf{128} & 1.54M & 10.0       & 3.24 ($1.43\times$) & \textbf{0.2134} \\
+    256          & 5.18M & 14.9       & 5.53 ($2.44\times$) & 0.2144 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Why does the wider model win?}
+\label{sec:width-why}
+
+The likeliest reading is that the published width is short of capacity for this data. At 64
+channels each of the eight attention heads works in only 8 dimensions, against 16 at 128 channels,
+and the gain levels off by 128: 256 channels are no better ($+0.0010 \pm 0.0009$ against 128). This
+points to a finding about CSDI's configuration: the published width, which we kept, leaves room for a wider network to do better with the same training schedule.
+
+Two readings remain open, because base CSDI was never trained at 128 channels. In the first, width
+helps on its own, and base at 128 channels would gain as much. In the second, width and the
+extensions interact: the extensions' extra signal pays off only once the denoiser has room to use
+it. The test is direct: training base at 128 channels on seeds 42--44 completes a two-by-two design
+of width and extensions, in under five A100-hours.
+
+Three things make the gain itself credible. It holds on every seed. It holds with
+weaker pairing than the main sweep: the two widths share data order, training masks and diffusion
+noise, but cannot share starting weights, whose shapes differ, and the 95\% CI still excludes zero.
+And it needed no tuning: the wider models used the default learning rate and schedule unchanged, so
+a tuned 256-channel model might yet do better. Without the twelve bad-value patients the gain is
+slightly larger, $-0.0052 \pm 0.0013$.
+
+\subsection{Extension 1 and real-world missingness}
+\label{sec:mnar}
+
+Real ICU gaps are rarely missing completely at random. A value may go unrecorded because of what
+was observed (missing at random, MAR), such as a lab skipped while the vital signs are stable, or
+because of the value itself (missing not at random, MNAR), such as a lab not ordered because it
+would have been normal~\cite{rubin1976}.
+
+Extension~1 already learns from real missingness patterns. The mask it reads is each stay's actual
+record of which values were taken, minus the values hidden as targets: on the test holdouts, 97.6\%
+of the cells the model sees as missing are gaps that were never recorded (about 89\% in training,
+where half the recorded values are hidden on average). So the structure of real charting, such as
+labs drawn a few times a day and variables never measured in a stay, enters the encoder in full.
+What is artificial is the targets. The values hidden for training and scoring are chosen at random,
+so the model learns to reconstruct recorded values hidden at random. Under MAR this is close to the
+real task, as long as the variables that drive the missingness are among those the model sees.
+Under MNAR, never-recorded values differ systematically from recorded ones, and no method can learn
+that difference from the observed data alone, without assumptions~\cite{vanbuuren2018}.
+
+Four steps would carry Extension~1, and our evaluation, to these mechanisms:
+\begin{enumerate}
+  \item \textbf{Realistic training targets.} CSDI's historical strategy~\cite{tashiro2021} hides a
+        patient's recorded values wherever another patient's record has a gap, so the targets
+        follow real missingness patterns. It remains in our copy of the code, beside our seeded
+        masker.
+  \item \textbf{Simulated MAR and MNAR holdouts.} Hide recorded values by a known mechanism: labs
+        more often while the vital signs are stable (MAR), or values in the normal range more often
+        (MNAR). Under MNAR the pattern of gaps says something about the missing values
+        themselves, and that pattern is exactly what Extension~1 reads. Tracking its gain as the mechanism grows more informative
+        tests the setting it was built for, which holdouts missing completely at random cannot
+        reward. Results hold for the simulated mechanism, so it must be reported with
+        them~\cite{qian2025}.
+  \item \textbf{Scoring real gaps downstream.} Real gaps have no true values, but every Set~A stay
+        has its in-hospital outcome (554 of the 4,000 patients died). Imputing the real gaps with
+        each variant, training one mortality classifier on each and comparing AUROC judges the
+        imputations on the task they serve (Section~\ref{sec:width-cost}). Missingness patterns
+        themselves help classify clinical time series~\cite{lipton2016}, so Extension~1's
+        embedding could also feed the classifier directly.
+  \item \textbf{Sensitivity analysis for MNAR.} Shift the imputations of never-recorded values by a
+        range of offsets $\delta$ and check whether downstream conclusions change. This
+        $\delta$-adjustment is a standard tool when MNAR cannot be ruled out~\cite{vanbuuren2018}.
+\end{enumerate}
+
+The conformal step extends the same way. Its guarantee needs the calibration values to be
+exchangeable with the values it covers. A simulated mechanism applied alike to calibration and test
+patients keeps that, so the guarantee carries over unchanged. For real MNAR gaps, whose values are
+never observed, coverage cannot be checked, and it can vary with the pattern of missing
+values~\cite{zaffran2023}.
+
 
 % =====================================================================================================
 \section{Limitations and Future Scope}
@@ -674,10 +803,9 @@ visible values of 7 and 8) and at hour 32 (a rise the visible values show only a
 \textbf{Missingness that depends on the values.} Every scored value is a recorded value hidden by a
 coin flip (random holdout) or a randomly placed window (block holdout), so both holdouts are missing
 completely at random by construction~\cite{rubin1976}. Real ICU gaps are not
-(Section~\ref{sec:gaps}): a lab may not be ordered because it would have been normal. Our results say
-nothing about informative missingness (missing at random or not at random). Real gaps have no true
-values to score, so testing it needs a simulated mechanism, whose results would hold only for that
-mechanism.
+(Section~\ref{sec:gaps}): a lab may not be ordered because it would have been normal. The model
+conditions on real gaps throughout, but our scores measure accuracy on values hidden at random, not
+under informative missingness; Section~\ref{sec:mnar} sets out how to test it.
 
 \textbf{Synthetic blocks, gridded time.} The block holdout uses one window shape (three hours, all 35
 variables) on the fixed 16-slot grid that block-aware training also uses, and Extension~2 computes
@@ -702,7 +830,9 @@ avoided to keep the attention as published; (2) native, irregular timestamps in 
 grid; (3) evaluation on simulated MAR or MNAR holdouts with realistic block shapes; (4) conformal
 calibration within missingness groups (Mondrian conformal prediction~\cite{vovk2005}), to even out
 coverage across patients; (5) a noise schedule rescaled with $T$, so that a steps study measures the
-discretization alone.
+discretization alone; (6) base CSDI at 128 channels, completing a two-by-two design of width and
+extensions (Section~\ref{sec:width-why}); (7) a mortality-prediction test on Set~A's outcome labels,
+historical training masks and a $\delta$-adjustment sensitivity analysis (Section~\ref{sec:mnar}).
 
 \section*{Contributions}
 J.~Keller: data pipeline, training loop, Extension~2, paired sweep, latency study, conformal
@@ -857,6 +987,11 @@ Y.~Tashiro, J.~Song, Y.~Song, and S.~Ermon.
 Y.~Tashiro.
 \newblock CSDI [computer software].
 \newblock \url{https://github.com/ermongroup/CSDI}, 2021.
+
+\bibitem{vanbuuren2018}
+S.~van Buuren.
+\newblock \emph{Flexible Imputation of Missing Data}.
+\newblock Chapman \& Hall/CRC, 2nd edition, 2018.
 
 \bibitem{vaswani2017}
 A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser, and
