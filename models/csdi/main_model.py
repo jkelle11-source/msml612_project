@@ -1,18 +1,15 @@
 import numpy as np
 import torch
 import torch.nn as nn
-from .diff_models import diff_CSDI  # ADAPTED (M1-2): relative import, upstream is a flat script dir
-from ..time_encoding import tslo    # ADAPTED (M5-1)
+from .diff_models import diff_CSDI  # ADAPTED: a relative import (upstream is a flat script folder)
+from ..time_encoding import tslo    # ADAPTED
 
 
-# ADAPTED (M2-1): ours. Upstream calls torch.randn_like directly, which always draws from the
-# global RNG. Given a `generator` (a CPU torch.Generator) the draw comes from that instead, so
-# paired runs share their noise whatever else touches the global RNG (PROJECT_PLAN §3.3). It is
-# drawn on CPU and moved, since a CPU generator cannot draw on the GPU; that also makes the
-# stream the same on every device. With None this is upstream's call.
+# ADAPTED: upstream calls torch.randn_like, which draws from the global RNG. A CPU generator keeps
+# paired runs' noise the same whatever else uses that RNG, and on every device.
 def randn_like(tensor, generator=None):
-    """Standard normal noise shaped like ``tensor``: from ``generator`` if given, drawn on the CPU and
-    moved to the tensor's device, else from the global RNG as upstream draws it (M2-1).
+    """Standard normal noise shaped like ``tensor``: from ``generator`` (drawn on the CPU, then moved) or,
+    with None, from the global RNG as upstream draws it.
     """
     if generator is None:
         return torch.randn_like(tensor)
@@ -20,12 +17,9 @@ def randn_like(tensor, generator=None):
 
 
 class CSDI_base(nn.Module):
-    """Upstream CSDI (Tashiro et al. 2021), reused with the adaptations below.
-
-    The CSDI model. The noise schedule, forward noising and the masked noise-prediction loss for
-    training, and the reverse sampler for imputation, around the ``diff_CSDI`` denoiser. Adapted: an
-    external training mask and private generators (M2-1), and the two extension hooks (M2-2, M4-2,
-    M5-1).
+    """Upstream CSDI, adapted: the model around the ``diff_CSDI`` denoiser (the noise schedule, the masked
+    noise-prediction loss and the reverse sampler), with an external training mask, private generators and
+    the extension hooks added.
     """
     def __init__(self, target_dim, config, device):
         """Build the side-information embeddings, the denoiser and the noise schedule from upstream's
@@ -68,19 +62,13 @@ class CSDI_base(nn.Module):
         self.alpha = np.cumprod(self.alpha_hat)
         self.alpha_torch = torch.tensor(self.alpha).float().to(self.device).unsqueeze(1).unsqueeze(1)
 
-        # ADAPTED (M4-2): ours. Extension 1's MissingnessEncoder, which models.build_model puts
-        # here when model.use_mask_embedding is on, after everything above is built. None (the
-        # default) computes no mask_emb, so the model is upstream's.
+        # ADAPTED: Ext 1's encoder, set by models.build_model; None leaves the model as upstream's.
         self.mask_encoder = None
 
-        # ADAPTED (M5-1): ours. Extension 2's ContinuousTimeEncoding, which models.build_model puts
-        # here when model.use_time_encoding is on, after everything above is built. None (the
-        # default) computes no time_enc, so the model is upstream's.
+        # ADAPTED: Ext 2's encoder, set by models.build_model; None leaves the model as upstream's.
         self.time_encoder = None
 
-    # ADAPTED (M4-2): ours. mask_emb from the conditioning mask alone, never observed_mask,
-    # which still marks the held-out targets (README, input-hook contract). cond_mask is
-    # (B,K,L) here; the encoder takes and returns our (B,T,D) order.
+    # ADAPTED: from the conditioning mask only, since observed_mask still marks the held-out targets.
     def get_mask_emb(self, cond_mask):
         """Ext 1's embedding of the conditioning mask, ``(B, L, K, channels)``, or None without the
         encoder.
@@ -89,13 +77,9 @@ class CSDI_base(nn.Module):
             return None
         return self.mask_encoder(cond_mask.permute(0, 2, 1))  # (B,L,K,channels)
 
-    # ADAPTED (M5-1): ours. time_enc from the conditioning mask alone, never observed_mask,
-    # which still marks the held-out targets (README, input-hook contract). cond_mask is
-    # (B,K,L) here; the encoder takes and returns our (B,T,D) order.
+    # ADAPTED: from the conditioning mask only, so held-out targets count as unrecorded.
     def get_time_enc(self, cond_mask):
-        """Ext 2's encoding of each value's TSLO, computed from the conditioning mask so held-out
-        targets count as unrecorded (M5-1), or None without the encoder.
-        """
+        """Ext 2's encoding of each value's hours since last record, ``(B, L, K, channels)``, or None."""
         if self.time_encoder is None:
             return None
         delta = tslo(cond_mask.permute(0, 2, 1))
@@ -113,9 +97,7 @@ class CSDI_base(nn.Module):
         return pe
 
     def get_randmask(self, observed_mask):
-        """Upstream's random training split from the global RNGs; our runs use ``eval.TrainMasker``
-        instead (M2-1).
-        """
+        """Upstream's random training split from the global RNGs; our runs use ``eval.TrainMasker`` instead."""
         rand_for_mask = torch.rand_like(observed_mask) * observed_mask
         rand_for_mask = rand_for_mask.reshape(len(rand_for_mask), -1)
         for i in range(len(observed_mask)):
@@ -172,22 +154,22 @@ class CSDI_base(nn.Module):
         return side_info
 
     def calc_loss_valid(
-        self, observed_data, cond_mask, observed_mask, side_info, is_train, generator=None,  # ADAPTED (M2-1)
-        mask_emb=None, time_enc=None,  # ADAPTED (M2-2): input hooks, handed to calc_loss
+        self, observed_data, cond_mask, observed_mask, side_info, is_train, generator=None,  # ADAPTED
+        mask_emb=None, time_enc=None,  # ADAPTED: input hooks
     ):
         """Validation loss: the mean of ``calc_loss`` over every diffusion step."""
         loss_sum = 0
         for t in range(self.num_steps):  # calculate loss for all t
             loss = self.calc_loss(
-                observed_data, cond_mask, observed_mask, side_info, is_train, set_t=t, generator=generator,  # ADAPTED (M2-1)
-                mask_emb=mask_emb, time_enc=time_enc,  # ADAPTED (M2-2)
+                observed_data, cond_mask, observed_mask, side_info, is_train, set_t=t, generator=generator,  # ADAPTED
+                mask_emb=mask_emb, time_enc=time_enc,  # ADAPTED
             )
             loss_sum += loss.detach()
         return loss_sum / self.num_steps
 
     def calc_loss(
-        self, observed_data, cond_mask, observed_mask, side_info, is_train, set_t=-1, generator=None,  # ADAPTED (M2-1)
-        mask_emb=None, time_enc=None,  # ADAPTED (M2-2): input hooks, handed to the denoiser
+        self, observed_data, cond_mask, observed_mask, side_info, is_train, set_t=-1, generator=None,  # ADAPTED
+        mask_emb=None, time_enc=None,  # ADAPTED: input hooks
     ):
         """Masked noise-prediction loss: noise the data at a step (random in training, ``set_t`` in
         validation), predict the noise, and average the squared error over the target values only.
@@ -196,14 +178,14 @@ class CSDI_base(nn.Module):
         if is_train != 1:  # for validation
             t = (torch.ones(B) * set_t).long().to(self.device)
         else:
-            t = torch.randint(0, self.num_steps, [B], generator=generator).to(self.device)  # ADAPTED (M2-1)
+            t = torch.randint(0, self.num_steps, [B], generator=generator).to(self.device)  # ADAPTED
         current_alpha = self.alpha_torch[t]  # (B,1,1)
-        noise = randn_like(observed_data, generator)  # ADAPTED (M2-1)
+        noise = randn_like(observed_data, generator)  # ADAPTED
         noisy_data = (current_alpha ** 0.5) * observed_data + (1.0 - current_alpha) ** 0.5 * noise
 
         total_input = self.set_input_to_diffmodel(noisy_data, observed_data, cond_mask)
 
-        predicted = self.diffmodel(total_input, side_info, t, mask_emb=mask_emb, time_enc=time_enc)  # (B,K,L)  ADAPTED (M2-2)
+        predicted = self.diffmodel(total_input, side_info, t, mask_emb=mask_emb, time_enc=time_enc)  # (B,K,L)  ADAPTED
 
         target_mask = observed_mask - cond_mask
         residual = (noise - predicted) * target_mask
@@ -224,8 +206,8 @@ class CSDI_base(nn.Module):
 
         return total_input
 
-    def impute(self, observed_data, cond_mask, side_info, n_samples, generator=None,  # ADAPTED (M2-1)
-               mask_emb=None, time_enc=None):  # ADAPTED (M2-2): input hooks, handed to every reverse step
+    def impute(self, observed_data, cond_mask, side_info, n_samples, generator=None,  # ADAPTED
+               mask_emb=None, time_enc=None):  # ADAPTED: input hooks
         """The reverse sampler, ``n_samples`` times: from noise at the targets, ``num_steps`` denoising
         steps each. Returns ``(B, n_samples, K, L)``.
         """
@@ -239,11 +221,11 @@ class CSDI_base(nn.Module):
                 noisy_obs = observed_data
                 noisy_cond_history = []
                 for t in range(self.num_steps):
-                    noise = randn_like(noisy_obs, generator)  # ADAPTED (M2-1)
+                    noise = randn_like(noisy_obs, generator)  # ADAPTED
                     noisy_obs = (self.alpha_hat[t] ** 0.5) * noisy_obs + self.beta[t] ** 0.5 * noise
                     noisy_cond_history.append(noisy_obs * cond_mask)
 
-            current_sample = randn_like(observed_data, generator)  # ADAPTED (M2-1)
+            current_sample = randn_like(observed_data, generator)  # ADAPTED
 
             for t in range(self.num_steps - 1, -1, -1):
                 if self.is_unconditional == True:
@@ -254,7 +236,7 @@ class CSDI_base(nn.Module):
                     noisy_target = ((1 - cond_mask) * current_sample).unsqueeze(1)
                     diff_input = torch.cat([cond_obs, noisy_target], dim=1)  # (B,2,K,L)
                 predicted = self.diffmodel(
-                    diff_input, side_info, torch.tensor([t]).to(self.device), mask_emb=mask_emb, time_enc=time_enc  # ADAPTED (M2-2)
+                    diff_input, side_info, torch.tensor([t]).to(self.device), mask_emb=mask_emb, time_enc=time_enc  # ADAPTED
                 )
 
                 coeff1 = 1 / self.alpha_hat[t] ** 0.5
@@ -262,7 +244,7 @@ class CSDI_base(nn.Module):
                 current_sample = coeff1 * (current_sample - coeff2 * predicted)
 
                 if t > 0:
-                    noise = randn_like(current_sample, generator)  # ADAPTED (M2-1)
+                    noise = randn_like(current_sample, generator)  # ADAPTED
                     sigma = (
                         (1.0 - self.alpha[t - 1]) / (1.0 - self.alpha[t]) * self.beta[t]
                     ) ** 0.5
@@ -271,9 +253,9 @@ class CSDI_base(nn.Module):
             imputed_samples[:, i] = current_sample.detach()
         return imputed_samples
 
-    def forward(self, batch, is_train=1, generator=None):  # ADAPTED (M2-1): generator, see randn_like
-        """Training (``is_train`` 1) or validation loss for ``batch``; with the ``external`` strategy
-        the conditioning mask is ``batch['gt_mask']``, ``eval.TrainMasker``'s split (M2-1).
+    def forward(self, batch, is_train=1, generator=None):  # ADAPTED: generator
+        """Training (``is_train`` 1) or validation loss for ``batch``; with the ``external`` strategy the
+        conditioning mask is ``batch['gt_mask']``, ``eval.TrainMasker``'s split.
         """
         (
             observed_data,
@@ -283,9 +265,8 @@ class CSDI_base(nn.Module):
             for_pattern_mask,
             _,
         ) = self.process_data(batch)
-        # ADAPTED (M2-1): target_strategy "external" is ours. The caller supplies the training
-        # conditioning mask in batch["gt_mask"] (eval.TrainMasker), the way evaluation already
-        # does, instead of get_randmask drawing one from the global RNGs. Upstream: `if is_train == 0:`
+        # ADAPTED: with the "external" strategy the caller supplies the training mask in batch["gt_mask"]
+        # (eval.TrainMasker), as evaluation does. Upstream: `if is_train == 0:`
         if is_train == 0 or self.target_strategy == "external":
             cond_mask = gt_mask
         elif self.target_strategy != "random":
@@ -296,15 +277,15 @@ class CSDI_base(nn.Module):
             cond_mask = self.get_randmask(observed_mask)
 
         side_info = self.get_side_info(observed_tp, cond_mask)
-        mask_emb = self.get_mask_emb(cond_mask)  # ADAPTED (M4-2)
-        time_enc = self.get_time_enc(cond_mask)  # ADAPTED (M5-1)
+        mask_emb = self.get_mask_emb(cond_mask)  # ADAPTED
+        time_enc = self.get_time_enc(cond_mask)  # ADAPTED
 
         loss_func = self.calc_loss if is_train == 1 else self.calc_loss_valid
 
-        return loss_func(observed_data, cond_mask, observed_mask, side_info, is_train, generator=generator,  # ADAPTED (M2-1)
-                         mask_emb=mask_emb, time_enc=time_enc)  # ADAPTED (M4-2, M5-1)
+        return loss_func(observed_data, cond_mask, observed_mask, side_info, is_train, generator=generator,  # ADAPTED
+                         mask_emb=mask_emb, time_enc=time_enc)  # ADAPTED
 
-    def evaluate(self, batch, n_samples, generator=None):  # ADAPTED (M2-1): generator, see randn_like
+    def evaluate(self, batch, n_samples, generator=None):  # ADAPTED: generator
         """Impute ``batch`` ``n_samples`` times with ``gt_mask`` as the conditioning mask.
 
         Returns the samples ``(B, n_samples, K, L)``, the observed data, the target mask, the
@@ -324,11 +305,11 @@ class CSDI_base(nn.Module):
             target_mask = observed_mask - cond_mask
 
             side_info = self.get_side_info(observed_tp, cond_mask)
-            mask_emb = self.get_mask_emb(cond_mask)  # ADAPTED (M4-2): once, reused at every reverse step
-            time_enc = self.get_time_enc(cond_mask)  # ADAPTED (M5-1): once, reused at every reverse step
+            mask_emb = self.get_mask_emb(cond_mask)  # ADAPTED: computed once for every reverse step
+            time_enc = self.get_time_enc(cond_mask)  # ADAPTED: computed once for every reverse step
 
-            samples = self.impute(observed_data, cond_mask, side_info, n_samples, generator=generator,  # ADAPTED (M2-1)
-                                  mask_emb=mask_emb, time_enc=time_enc)  # ADAPTED (M4-2, M5-1)
+            samples = self.impute(observed_data, cond_mask, side_info, n_samples, generator=generator,  # ADAPTED
+                                  mask_emb=mask_emb, time_enc=time_enc)  # ADAPTED
 
             for i in range(len(cut_length)):  # to avoid double evaluation
                 target_mask[i, ..., 0 : cut_length[i].item()] = 0
@@ -336,10 +317,7 @@ class CSDI_base(nn.Module):
 
 
 class CSDI_PM25(CSDI_base):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    The model for the PM2.5 air-quality data; unused here.
-    """
+    """Upstream CSDI, unchanged: the model for the PM2.5 air-quality data; unused here."""
     def __init__(self, config, device, target_dim=36):
         """``target_dim`` stations (36)."""
         super(CSDI_PM25, self).__init__(target_dim, config, device)
@@ -369,10 +347,7 @@ class CSDI_PM25(CSDI_base):
 
 
 class CSDI_Physio(CSDI_base):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    The model for PhysioNet 2012, which every variant builds (``models.build.build_model``).
-    """
+    """Upstream CSDI, unchanged: the model for PhysioNet 2012, which every variant builds."""
     def __init__(self, config, device, target_dim=35):
         """``target_dim`` features (35)."""
         super(CSDI_Physio, self).__init__(target_dim, config, device)
@@ -407,10 +382,7 @@ class CSDI_Physio(CSDI_base):
 
 
 class CSDI_Forecasting(CSDI_base):
-    """Upstream CSDI (Tashiro et al. 2021), reused as published.
-
-    The forecasting model; unused here.
-    """
+    """Upstream CSDI, unchanged: the forecasting model; unused here."""
     def __init__(self, config, device, target_dim):
         """``target_dim`` features, of which training samples ``num_sample_features``."""
         super(CSDI_Forecasting, self).__init__(target_dim, config, device)

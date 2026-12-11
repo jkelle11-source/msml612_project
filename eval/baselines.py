@@ -1,4 +1,4 @@
-"""The mean-imputation and forward-fill baselines (M2-3), scored on both frozen holdouts.
+"""The mean-imputation and forward-fill baselines, scored on both frozen holdouts.
 
     uv run python -m eval.baselines          # writes results/baselines.json
 """
@@ -18,10 +18,9 @@ DATASET_PATH = ROOT / "data" / "processed" / "physionet_set_a.npz"
 RESULTS_PATH = ROOT / "results" / "baselines.json"
 
 def check_grid(x):
-    """Return ``x`` (NumPy array or CPU torch tensor) as an array, rejecting anything not ``(N, 48, D)``.
+    """Return ``x`` (an array or a CPU tensor) as an array, rejecting any shape but ``(N, 48, D)``.
 
-    Upstream's ``(N, D, 48)`` layout is rejected too: a baseline run on it would fill along the
-    wrong axis and still return a plausible-looking number.
+    Upstream's ``(N, D, 48)`` layout would fill along the wrong axis and still give a plausible number.
     """
     x = np.asarray(x)
     if x.ndim != 3 or x.shape[1:] != GRID:
@@ -29,22 +28,14 @@ def check_grid(x):
     return x
 
 def mean_imputation(values):
-    """Mean-imputation baseline (M2-3): guess every variable's training-split mean, everywhere.
-
-    ``values`` are z-scored with training-split statistics, so the training mean is exactly 0
-    and the guess is a fresh ``(N, 48, D)`` float32 grid of zeros. It never looks at the patient.
-    Score it like any model: ``masked_mae(mean_imputation(values), values, target)``.
-    """
+    """Guess every variable's training mean, 0 in z-scores, everywhere: an ``(N, 48, D)`` float32 grid of zeros."""
     return np.zeros(check_grid(values).shape, dtype=np.float32)
 
 def forward_fill(values, cond_mask):
-    """Forward-fill baseline (M2-3): carry each variable's last visible value forward in time.
+    """Carry each variable's last visible value forward; returns an ``(N, 48, D)`` float32 grid.
 
-    Only boxes where ``cond_mask == 1`` are ever read, so the held-out targets cannot leak into
-    the guess. The rule for the hours before a variable's first visible value is backward fill:
-    they take that first value (filling them with the training mean instead scores worse on
-    Set A). A variable the patient never shows gets the training mean, 0. Returns a fresh
-    ``(N, 48, D)`` float32 grid: ``masked_mae(forward_fill(values, cond), values, target)``.
+    Only boxes where ``cond_mask == 1`` are read, so held-out targets cannot leak in. Hours before the first
+    visible value take that value, and a variable never visible gets the training mean, 0.
     """
     values, cond = check_grid(values), check_grid(cond_mask) == 1
     if cond.shape != values.shape:
@@ -56,18 +47,16 @@ def forward_fill(values, cond_mask):
     filled = np.take_along_axis(values, np.maximum(source, 0), axis=1)
     return np.where(source >= 0, filled, 0).astype(np.float32)
 
-# The two baselines as guessers, ``guess(values, cond_mask)``: what ``score_holdout`` scores by default.
+# guess(values, cond_mask) for each baseline
 BASELINES = {
     "mean_imputation": lambda values, cond_mask: mean_imputation(values),
     "forward_fill": forward_fill,
 }
 
 def score_holdout(dataset, masker, guessers=None):
-    """Each guesser's val and test MAE/RMSE on ``masker``'s held-out targets, keyed by split.
+    """Each guesser's val and test MAE and RMSE on ``masker``'s held-out targets, by split.
 
-    ``guessers`` maps a name to ``guess(values, cond_mask) -> (N, 48, D)``; the default is the two
-    baselines. A guesser is only ever shown ``cond_mask``; the held-out values stay in ``values``
-    for scoring, so it must not read them (each guesser's tests check that it doesn't).
+    ``guessers`` maps a name to ``guess(values, cond_mask) -> (N, 48, D)``; the default is the two baselines.
     """
     rows = {}
     for split in ("val", "test"):
@@ -83,16 +72,10 @@ def score_holdout(dataset, masker, guessers=None):
     return rows
 
 def baseline_results(dataset, guessers=None):
-    """Each guesser's MAE/RMSE on the frozen holdouts' val and test targets: the record in ``RESULTS_PATH``.
+    """Each guesser's MAE and RMSE on both frozen holdouts: the record in ``RESULTS_PATH``.
 
-    Keyed by holdout. The random holdout (``EvalMasker``) is scored at the headline rate
-    (``eval_holdout_fraction``, 10%) and at CSDI's robustness rates (``robustness_fractions``,
-    50% and 90%), all with the frozen ``eval_masker_seed``, under
-    ``random["fractions"][str(fraction)]``. The block holdout (``BlockEvalMasker``, M2-4) is
-    scored at the headline rate only, with its own frozen seed and window, under
-    ``block["fractions"][str(fraction)]``. ``guessers`` defaults to the two baselines; the
-    learned baseline (``models.brits``, M3-3) is scored through here too, so its record has
-    this same layout.
+    The random holdout is scored at 10%, 50% and 90%, the block holdout at 10%, each under
+    ``<holdout>["fractions"][str(fraction)]``.
     """
     protocol = _CONFIG["protocol"]
     random = {"eval_masker_seed": protocol["eval_masker_seed"], "fractions": {}}
@@ -113,11 +96,9 @@ def baseline_results(dataset, guessers=None):
     }
 
 def wandb_summary(results, name):
-    """One guesser's scores in ``results``, flattened for a wandb run summary (M3-3).
+    """One guesser's scores, flattened for a wandb summary as ``<holdout>/<fraction>/<split>/<metric>``.
 
-    Keys are ``<holdout>/<fraction>/<split>/<metric>``, e.g. ``random/0.1/test/mae``, plus
-    ``val/mae`` and ``val/rmse`` for the random headline holdout's val split: the key CSDI runs
-    log their tracked validation under, so a baseline lines up with them in the runs table.
+    ``val/mae`` and ``val/rmse`` repeat the random holdout's val scores under the keys CSDI runs log.
     """
     summary = {f"{holdout}/{fraction}/{split}/{metric}": value
                for holdout in ("random", "block")
@@ -128,7 +109,7 @@ def wandb_summary(results, name):
     return summary | {f"val/{metric}": value for metric, value in headline.items()}
 
 def log_to_wandb(results, mode=None):
-    """One wandb run per baseline in ``results`` (job type ``baseline``), its scores as the summary (M3-3)."""
+    """Log one wandb run per baseline in ``results``, its scores as the summary."""
     import wandb
 
     tracking = _CONFIG["tracking"]

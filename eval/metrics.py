@@ -1,5 +1,6 @@
-"""Masked metrics in standardized units (M1-3, PROJECT_PLAN §3.2): MAE and RMSE pooled over the
-held-out values only, per-variable MAE, and the median of K draws as the point estimate."""
+"""Masked metrics in standardized units: MAE and RMSE pooled over the held-out values, per-variable MAE,
+and the median of K draws as the point estimate.
+"""
 
 import numpy as np
 
@@ -14,23 +15,23 @@ def _hidden(pred, truth, target_mask):
     return pred, truth, hidden
 
 def median_imputation(samples, axis=0):
-    """Point estimate from K sampled imputations: the median over ``axis`` (CSDI's convention).
+    """Point estimate from K sampled imputations: the median over ``axis``.
 
-    For an even K this is the lower of the two middle values, which is what ``torch.median``
-    returns and so what upstream scores -- not their mean, which ``np.median`` would give.
+    For an even K it is the lower middle value, as ``torch.median`` (and so upstream) gives, not the mean of
+    the two that ``np.median`` gives.
     """
     return np.quantile(np.asarray(samples), 0.5, axis=axis, method="lower")
 
 def masked_errors(pred, truth, target_mask):
-    """Signed errors ``pred - truth`` at the hidden boxes only, as a flat float64 array.
+    """Signed errors ``pred - truth`` at the hidden boxes, as a flat float64 array.
 
-    Boxes are selected before subtracting, so anything outside the targets (even NaN) is ignored.
+    Boxes are picked before subtracting, so anything outside the targets, NaN included, is ignored.
     """
     pred, truth, hidden = _hidden(pred, truth, target_mask)
     return pred[hidden].astype(np.float64) - truth[hidden].astype(np.float64)
 
 def masked_mae(pred, truth, target_mask):
-    """MAE pooled over every hidden box of every patient (CSDI's convention, PROJECT_PLAN §3.2)."""
+    """MAE pooled over every hidden box of every patient (CSDI's convention)."""
     return float(np.abs(masked_errors(pred, truth, target_mask)).mean())
 
 def masked_rmse(pred, truth, target_mask):
@@ -38,10 +39,9 @@ def masked_rmse(pred, truth, target_mask):
     return float(np.sqrt((masked_errors(pred, truth, target_mask) ** 2).mean()))
 
 def per_variable_mae(pred, truth, target_mask, std=None):
-    """MAE per feature (last axis), shape ``(D,)``. NaN where a feature has no hidden boxes.
+    """MAE per feature, shape ``(D,)``; NaN for a feature with no hidden boxes.
 
-    Pass the training-split ``std`` to get raw clinical units: undoing z-scoring is
-    ``z * std + mean`` and the mean cancels in ``pred - truth``, so raw error = error * std.
+    Pass the training ``std`` for raw clinical units: the mean cancels in ``pred - truth``.
     """
     pred, truth, hidden = _hidden(pred, truth, target_mask)
     with np.errstate(invalid="ignore", divide="ignore"):

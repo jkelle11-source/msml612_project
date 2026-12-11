@@ -1,6 +1,6 @@
-"""Studentized, patient-level split conformal (M9-3, PROJECT_PLAN §4.3): the scores, each patient's
-90%-rule score, the calibrated quantile, and one calibration/test split's coverage and width.
-``diffusion.conformal`` runs them over its 1,000 splits."""
+"""Studentized, patient-level split conformal (PROJECT_PLAN §4.3): the scores, the per-patient score,
+the calibrated quantile, and one calibration/test split's coverage and width.
+"""
 
 import math
 
@@ -63,8 +63,8 @@ def evaluate_split(patient_rule, patient_max, scores, std, target, groups, cal, 
     qhat = conformal_quantile(np_rule[cal], alpha)
     qhat_max = conformal_quantile(np_max[cal], alpha)
 
-    covered = np_rule[test] <= qhat                               # one True/False per test patient
-    held = np.asarray(target[test], dtype = bool)                 # their held-out values only
+    covered = np_rule[test] <= qhat
+    held = np.asarray(target[test], dtype = bool)
     test_scores = np.asarray(scores[test], dtype = np.float64)[held]
     test_std = np.asarray(std[test], dtype = np.float64)[held]
     test_groups = np_groups[test]

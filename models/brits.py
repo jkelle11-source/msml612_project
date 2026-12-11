@@ -1,32 +1,12 @@
-"""BRITS, the learned baseline (M3-3, owner: Sankha).
-
-Cao et al. (2018), "BRITS: Bidirectional Recurrent Imputation for Time Series", NeurIPS, in plain
-PyTorch, matching the original code (github.com/caow13/BRITS, which CSDI's published BRITS numbers
-come from) where it differs from the paper: no sigmoid on the mixing weight β, the imputation loss
-summed over hours and weighted 0.3, and its initialization of the decay layers. The time gaps are
-the one exception: they follow the paper, because the original's are a known bug (``time_gaps``,
-github.com/caow13/BRITS/issues/12). Imputation only:
-the original also trains a mortality classifier alongside (``label_weight``), which needs outcome
-labels our pipeline doesn't load, so that loss is left out. Each direction (RITS)
-reads a patient's 48 hours with an LSTM and, at every hour, guesses every variable *before*
-reading it, from the decayed memory (history regression) and from the other variables at the
-same hour (feature regression, which never sees the variable itself), mixed by learned weights.
-The two directions' imputations are averaged, and a consistency loss pulls them together.
+"""BRITS, the learned baseline (Cao et al. 2018), in plain PyTorch.
 
     uv run python -m models.brits --seeds 42 43 44 45 46
 
-trains one model per seed on the training patients, keeps the weights with the best val MAE
-(random 10% holdout; the test split never chooses anything), scores them with
-``eval.baselines.baseline_results`` on both frozen holdouts, and writes ``LEARNED_PATH``: each
-seed's scores and their mean ± SE, in ``results/baselines.json``'s layout. Each seed is also a
-wandb run (``brits_seed<seed>``, job type ``baseline``).
-
-**What the model sees.** It is only ever given ``values`` and a mask: the full mask for training
-patients (the loss is on visible values, each guessed before it is read, so copying is
-impossible) and ``EvalMasker``'s / ``BlockEvalMasker``'s ``cond_mask`` for val and test. The
-time gaps it decays by are computed here, from that same mask. The dataset's ``delta_obs`` is
-never used: it comes from the full mask, so for a val or test patient it would tell the model
-when the held-out values were measured.
+Trains one model per seed, keeps the weights with the best val MAE, scores them on both frozen holdouts and
+writes ``LEARNED_PATH``. It matches the original code (github.com/caow13/BRITS), the source of CSDI's
+published BRITS numbers, except for the time gaps, which follow the paper because the original's are a
+known bug (github.com/caow13/BRITS/issues/12). Imputation only: the mortality loss is left out. The model
+never sees ``delta_obs``, which would reveal when held-out values were measured.
 """
 
 import argparse
@@ -43,12 +23,8 @@ DATASET_PATH = ROOT / "data" / "processed" / "physionet_set_a.npz"
 LEARNED_PATH = ROOT / "results" / "learned_baseline.json"
 MODEL_NAME = "BRITS (Cao et al. 2018), our implementation"
 
-# Settings from the original BRITS code (github.com/caow13/BRITS): hidden size 64, Adam at 1e-3,
-# the imputation loss summed over the 48 hours and weighted 0.3 (its README's recommended
-# impute_weight), consistency weight 0.1, and 1000 epochs as the cap. Batch 64 is its README's
-# example; its code defaults to 32. Our stopping rule is added on top: best val MAE, stop after
-# PATIENCE epochs without improvement, which stops every seed on Set A well before the cap.
-# The original's own rule, the last weights after 1000 epochs, overfits on our split (README).
+# The original code's settings (batch 64 from its README's example). We add early stopping on val MAE:
+# the original keeps the last weights after 1000 epochs, which overfits on our split.
 HIDDEN = 64
 LR = 1.0e-3
 BATCH_SIZE = 64
@@ -58,14 +34,12 @@ MAX_EPOCHS = 1000
 PATIENCE = 20
 
 def time_gaps(mask):
-    """BRITS's δ on the hourly grid (Cao et al. 2018, eq. 2): hours since each variable was last
-    visible, counted up to the hour before. ``δ_0 = 0``; ``δ_t = 1`` if it was visible at ``t-1``,
-    else ``1 + δ_{t-1}``. ``mask`` is ``(B, T, D)``; so is the result.
+    """BRITS's δ (Cao et al. 2018, eq. 2) for a ``(B, T, D)`` mask: ``δ_0 = 0``; ``δ_t = 1`` if the variable
+    was visible at ``t-1``, else ``1 + δ_{t-1}``.
 
-    This is the paper's δ, not the original code's. The original's ``parse_delta`` gives each hour
-    the paper's gap for the hour after it (it reads that hour's own mask and starts at 1), and
-    hands the backward direction the forward gaps, because the masks are reversed twice
-    (github.com/caow13/BRITS/issues/12). The README has what copying it would change."""
+    The paper's δ, not the original code's, which shifts the gaps by an hour and hands the backward direction
+    the forward gaps (github.com/caow13/BRITS/issues/12).
+    """
     gaps = [torch.zeros_like(mask[:, 0])]
     for t in range(1, mask.shape[1]):
         gaps.append(1 + gaps[-1] * (1 - mask[:, t - 1]))
@@ -77,8 +51,10 @@ def masked_l1(pred, truth, mask):
 
 class TemporalDecay(nn.Module):
     """``γ = exp(-relu(W δ + b))``: 1 for a fresh value, toward 0 for a stale one (eq. 3).
-    ``diagonal`` lets each variable's decay depend only on its own gap (the input decay γ_x).
-    Initialized as the original code does: uniform in ±1/√n_out, weights and bias."""
+
+    ``diagonal`` makes each variable's decay depend on its own gap only (the input decay γ_x). Initialized as
+    the original code does.
+    """
 
     def __init__(self, n_in, n_out, diagonal):
         """A learned decay ``exp(-relu(W gaps + b))``; ``diagonal`` keeps each feature's own gap only."""
@@ -111,9 +87,7 @@ class RITS(nn.Module):
     loss: the three guesses' masked L1, summed over the hours, as in the original code."""
 
     def __init__(self, n_features, hidden):
-        """One direction of BRITS: decays, history and feature regressions, their mix, and the LSTM
-        cell.
-        """
+        """The decays, the history and feature regressions, their mix and the LSTM cell."""
         super().__init__()
         self.hidden = hidden
         self.decay_h = TemporalDecay(n_features, hidden, diagonal=False)
@@ -124,9 +98,7 @@ class RITS(nn.Module):
         self.cell = nn.LSTMCell(2 * n_features, hidden)
 
     def forward(self, values, mask):
-        """Run through time on ``values`` and ``mask`` ``(B, T, D)``: returns the imputed series and
-        the reconstruction loss on the observed values.
-        """
+        """Run through time on ``values`` and ``mask`` ``(B, T, D)``; returns the imputed series and the loss."""
         gaps = time_gaps(mask)
         h = c = values.new_zeros(len(values), self.hidden)
         loss, filled = 0.0, []
@@ -135,8 +107,7 @@ class RITS(nn.Module):
             h = h * self.decay_h(d)
             x_hist = self.history(h)                                 # from memory (eq. 4)
             z = self.feature(m * x + (1 - m) * x_hist)               # from the other variables
-            # The mix (eq. 8). The paper puts a sigmoid on β; the original code doesn't, and CSDI's
-            # published BRITS numbers come from that code, so neither do we.
+            # The mix (eq. 8), without the paper's sigmoid on β, as in the original code.
             beta = self.combine(torch.cat([self.decay_x(d), m], dim=1))
             x_comb = beta * z + (1 - beta) * x_hist
             loss = loss + masked_l1(x_hist, x, m) + masked_l1(z, x, m) + masked_l1(x_comb, x, m)
@@ -180,10 +151,8 @@ def impute(model, values, cond_mask, device, batch_size=256):
 def train(dataset, seed, device, max_epochs=MAX_EPOCHS, patience=PATIENCE, on_epoch_end=None):
     """Train BRITS on the training patients; returns ``(model, curve, best_epoch)``.
 
-    After every epoch the val split's random 10% ``EvalMasker`` targets are scored, and the
-    weights with the lowest val MAE are the ones returned. Training stops after ``patience``
-    epochs without improvement. The seed fixes the starting weights and the batch order, and
-    reruns are bit-identical (deterministic kernels, as in ``diffusion.train``).
+    Returns the weights with the lowest val MAE (random 10% holdout); training stops after ``patience`` epochs
+    without improvement. Reruns are bit-identical (deterministic kernels).
     """
     from diffusion.train import use_deterministic_kernels
     from eval import EvalMasker, masked_mae
@@ -224,10 +193,7 @@ def train(dataset, seed, device, max_epochs=MAX_EPOCHS, patience=PATIENCE, on_ep
     return model, curve, best_epoch
 
 def mean_se(per_seed):
-    """Mean ± SE over seeds of every ``brits`` score, in ``results/baselines.json``'s layout.
-
-    SE is the sample standard deviation over seeds divided by √n (``None`` for one seed).
-    """
+    """Mean ± SE over seeds of every score, in ``results/baselines.json``'s layout (SE None for one seed)."""
     out = json.loads(json.dumps(per_seed[0]))
     for holdout in ("random", "block"):
         for fraction, rows in out[holdout]["fractions"].items():
@@ -255,10 +221,8 @@ def run_seeds(dataset, seeds, device, max_epochs=MAX_EPOCHS, wandb_mode=None, lo
         with wandb.init(entity=tracking["wandb_entity"], project=tracking["wandb_project"], mode=wandb_mode,
                         name=f"brits_seed{seed}", job_type="baseline", tags=["baseline", "brits", f"seed{seed}"],
                         config={**settings, "model": MODEL_NAME, "seed": seed, "device": device}) as run:
-            # Per-epoch keys stay apart from the summary's val/mae: wandb keeps the last logged
-            # value of a history key as its summary, but the scored weights are the best epoch's.
-            # They are under brits/, apart from CSDI's keys too: its epoch/loss_mean is a different
-            # loss on a different step axis, and a shared key would put both in one panel.
+            # Logged under brits/: wandb's summary keeps a key's last value, but the scored weights are the best
+            # epoch's, and CSDI's runs log a different loss.
             def on_epoch_end(row):
                 """Log one epoch's loss and validation MAE to wandb and the console."""
                 run.log({"brits/loss": row["loss"], "brits/val_mae": row["val_mae"], "epoch": row["epoch"]},
@@ -273,7 +237,7 @@ def run_seeds(dataset, seeds, device, max_epochs=MAX_EPOCHS, wandb_mode=None, lo
             "per_seed": per_seed, "mean_se": mean_se([s["scores"] for s in per_seed.values()])}
 
 def main(argv=None):
-    """The command line: train and score BRITS, the learned baseline (M3-3)."""
+    """The command line: train and score BRITS."""
     from data.physionet import load_dataset
     from diffusion.run import pick_device
 
