@@ -1,6 +1,6 @@
 # Method: the reused CSDI model and our two extensions
 
-The first section is the team's shared note on CSDI's objective, written at the M1-4 kickoff. The others were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README keeps each one's heading with a summary, so a citation such as "README, The four variants" still finds it. The text is as it was, apart from its links.
+The first section is the team's shared note on CSDI's objective, written at the M1-4 kickoff. The others were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, The four variants" still finds it. The text is as it was, apart from its links.
 
 ## Background: CSDI's training objective
 

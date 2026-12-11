@@ -1,6 +1,6 @@
 # Results: how each table and figure is made
 
-These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README keeps each one's heading with a summary, so a citation such as "README, The headline table" still finds it. The text is as it was, apart from its links.
+These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short, and the conformal gate's section followed on Dec 10. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, The headline table" still finds it. The text is as it was, apart from its links.
 
 ## The headline table (M7-2)
 
@@ -628,6 +628,17 @@ holdout; a value better by 1 SE but with a CI that includes 0 staying put; a val
 holdout but not the other staying put; two moved settings refused; a headline, ablation or latency
 record that is not of the store or the runs' scoring refused; the inference rows; and the summary's
 counts and caveats, a gain included.
+
+
+## The conformal gate (M8-3)
+
+PROJECT_PLAN §4.3 attempts the conformal stretch only if the combined model is stable with test MAE
+≤ ~0.24 @10% by the end of Week 8. **Decided Nov 26, all three agreeing: go.** Ext 1+2's test MAE @10%
+in the sweep is 0.2186 ± 0.0005 over seeds 42–46, every seed under 0.24 (largest 0.2200), and all
+five runs trained the full 200 epochs and passed their 500-step health checks.
+[`results/conformal_gate.md`](../results/conformal_gate.md) records the evidence and the Week-9 plan for
+`M9-3`: K = 50 draws from Ext 1+2's final weights, studentized scores aggregated per patient, a
+patient-level calibration/test split, 90% intervals, started after `M8-2`'s plot.
 
 
 ## Conformal intervals (M9-3)

@@ -5,7 +5,7 @@
 [`M10-3_Live_Demo.ipynb`](M10-3_Live_Demo.ipynb) is the presentation's live demo: the sweep's Ext 1+2
 fills a 3-hour block hidden across every variable of one test patient, with 50 draws and M9-3's 90%
 conformal band, against forward fill and the true values. The README's
-[live demo section](../README.md#the-live-demo-m10-3) says how to run it and what its committed outputs show.
+[live demo section](../README.md#live-demo) says how to run it and what its committed outputs show.
 
 ## The GPU runs
 

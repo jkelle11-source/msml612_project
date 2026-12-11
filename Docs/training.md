@@ -1,6 +1,6 @@
 # Training, scoring and the reproduction gate
 
-These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README keeps each one's heading with a summary, so a citation such as "README, Training" still finds it. The text is as it was, apart from its links.
+These sections were moved out of the [README](../README.md) on Dec 8 (M10-1), to keep it short. The README's [documentation index](../README.md#documentation) lists each one by name with a summary, so a citation such as "README, Training" still finds it. The text is as it was, apart from its links.
 
 ## Random streams (seed pairing)
 
