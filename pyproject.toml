@@ -1,6 +1,7 @@
 [project]
 name = "msml612-project"
 version = "0.1.0"
+description = "A reproduction of CSDI on PhysioNet 2012 Set A, with a learned missingness encoder, a time-since-last-observation encoding and patient-level conformal intervals"
 requires-python = ">=3.13"
 dependencies = [
     "einops>=0.8.2",
