@@ -6,8 +6,8 @@ dataset, with a learned missingness embedding (Ext 1) and a TSLO-based continuou
 encoding (Ext 2), plus a stretch conformal-interval wrapper (Ext 3).
 
 **Course:** MSML612 — Deep Learning, University of Maryland.
-See [`Docs/PROJECT_PLAN.md`](Docs/PROJECT_PLAN.md) for the authoritative plan and
-[`Milestones/`](Milestones/) for the milestone/issue breakdown.
+See [`Docs/PROJECT_PLAN.md`](Docs/PROJECT_PLAN.md) for the authoritative plan and the GitHub
+[milestones](https://github.com/jkelle11-source/msml612_project/milestones?state=closed) for the milestone/issue breakdown.
 
 > **Reuse decision (PROJECT_PLAN §0):** we **reuse, don't reimplement**, the base CSDI
 > denoiser — our engineering effort goes into the extensions, the protocol, and the
@@ -194,7 +194,6 @@ Docs/          # project plan + shared notes (e.g. CSDI_Objective.md).
                #   The README's long sections (method.md, training.md,
                #   sweep.md, results.md, baselines.md, gpu_timing.md).      [M10-1]
                #   The final report (final_report.tex, ACM sigconf).        [M10-2]
-Milestones/    # per-milestone GitHub issue breakdown (M00-M10).
 ```
 
 Processed tensors, the fitted scaler, model checkpoints, and `wandb/` outputs are

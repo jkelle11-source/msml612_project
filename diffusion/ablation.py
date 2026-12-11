@@ -2,7 +2,7 @@
 
     uv run python -m diffusion.ablation --study d_model --tag ablation --out <a folder on Google Drive>
 
-Three bounded studies, not a grid (PROJECT_PLAN §5, ``Milestones/M08_Ablation_Runtime.md``). Each moves
+Three bounded studies, not a grid (PROJECT_PLAN §5; M8-1's GitHub issue, #23). Each moves
 one setting away from the sweep's, at seeds 42-44, every other setting the sweep's:
 
 - ``d_model``: ``diffusion.channels`` at 64 / 128 / 256 (``model.d_model_sweep``) on Ext 1+2, the best
