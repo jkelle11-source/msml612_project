@@ -54,8 +54,8 @@ last measured. The third turns the model's samples into calibrated intervals wit
 conformal prediction. The samples' own 90\% band is overconfident: in our check it covers 86.5\% of
 hidden values. Calibrated to 90\%, the conformal intervals give 89.9--90.0\% of unseen test patients
 at least 90\% of their values inside, and are 12--22\% narrower than fixed-width intervals with the
-same coverage. To compare the models fairly, every model is trained on the same five random seeds
-and compared with the base model seed by seed. Our reproduced CSDI reaches a mean absolute error
+same coverage. To compare the models fairly, every network is trained on shared random seeds and
+compared seed by seed. Our reproduced CSDI reaches a mean absolute error
 (MAE) of 0.2197 on standardized values, against 0.217 in the original paper. This is 51\% lower than
 forward fill and 18\% lower than our run of BRITS, a recurrent neural network method. The first two
 extensions give no clear gain in accuracy: no 95\% confidence interval allows a gain larger than
@@ -213,7 +213,8 @@ values and uses attention across time and across variables; because it draws man
 a distribution for each missing value. It reported an MAE of 0.217 on PhysioNet 2012, lower than
 BRITS and V-RIN. Later work changed the denoiser: SSSD \cite{alcaraz2022} uses structured state
 space layers for long-range dependencies, and PriSTI \cite{liu2023} extracts a coarse prior from the
-observed values to guide attention. CSBI~\cite{chen2023csbi} generalizes the diffusion to a
+observed values to guide attention. For medical records, DA-TASWDM~\cite{xu2023} adjusts its temporal
+attention for uneven sampling density, and SADI~\cite{dai2024} also attends across similar patients. CSBI~\cite{chen2023csbi} generalizes the diffusion to a
 conditional Schr\"{o}dinger bridge, and CFMI~\cite{simkus2025} uses conditional flow matching and,
 in its comparison, reran CSDI on PhysioNet 2012 at an MAE of 0.228. These works change the denoiser
 or the generative process; we keep CSDI's denoiser and sampler unchanged and ask whether it gains
@@ -239,7 +240,7 @@ patient.
 
 Data sampling, weight initialization and hyperparameter choices each change benchmark results
 markedly, enough to affect which of two methods looks better~\cite{bouthillier2021}. For
-imputation, TSI-Bench~\cite{du2024tsibench} compares 28 deep imputation methods on 8 datasets under
+imputation, TSI-Bench~\cite{du2024tsibench} compares 28 methods, 24 of them deep, on 8 datasets under
 shared settings, and on PhysioNet 2012, Qian et al.~\cite{qian2025} show that the way evaluation
 values are masked changes the measured accuracy markedly. Results there are usually a mean and spread over a
 few runs, often five (SADI \cite{dai2024} uses seeds 42 to 46, as we do). We also freeze the
@@ -255,8 +256,8 @@ line marked, and change three things: how training values are hidden, and two op
 denoiser. The four variants (base, Extension~1, Extension~2, and both) are one model with two
 switches; with both off, it is exactly the reproduced base model. This is what makes every
 difference attributable: the variants share the base, its seeds and its starting weights, and each
-extension starts as base (Section~\ref{sec:gates}), so a paired difference measures the information
-an extension adds and nothing else. Extension~3 works differently: it runs after the model, turning
+extension starts as base (Section~\ref{sec:gates}), so a paired difference measures what an extension
+adds and little else. Extension~3 works differently: it runs after the model, turning
 a trained model's samples into calibrated intervals without retraining (Section~\ref{sec:conformal}).
 
 \begin{figure*}[t]
@@ -314,7 +315,7 @@ For variable $d$ at hour $t$, let $\delta_{t,d}$ be the hours since $d$ was last
 model (GRU-D's recency signal~\cite{che2018}): 0 at a visible value, one more each hour after it,
 and $t + 1$ before the variable's first visible value. On our hourly grid the hour index is regular,
 but $\delta$ is not: it jumps wherever a variable goes unmeasured, and differs between variables.
-Extension~2 embeds it with a true Time2Vec encoding~\cite{kazemi2019}: one linear feature,
+Extension~2 embeds it with a Time2Vec encoding~\cite{kazemi2019}: one linear feature,
 $\omega_0 \delta + \varphi_0$, and 15 periodic ones, $\sin(\omega_k \delta + \varphi_k)$ for
 $1 \le k \le 15$, concatenated. It then projects them to 64 channels, with one projection shared by every (hour, variable), and adds the
 result to the denoiser's input as Extension~1 does (1,121 extra weights). We add it to the input
@@ -345,19 +346,30 @@ position's mean $\hat\mu$ and standard deviation $\hat\sigma$, and score a held-
 many standard deviations it lies from the mean, $s = |x - \hat\mu| / (\hat\sigma + \varepsilon)$
 ($\varepsilon$ guards a zero spread), a residual scaled by a local spread as in locally weighted
 conformal inference~\cite{lei2018}. The values of one patient are not
-exchangeable, but patients are, since the test split was drawn at random, so the guarantee is stated
-per patient. A patient's score is the 90th percentile of its values' scores, and $\hat q$ is the
+exchangeable, but patients are, since the test split was drawn at random, so, as in conformal
+prediction for data grouped by patient~\cite{dunn2023}, the guarantee is stated per patient. A patient's score is the 90th percentile of its values' scores, and $\hat q$ is the
 $\lceil 0.9(n+1) \rceil$-th smallest of $n$ calibration patients' scores. The interval
 $\hat\mu \pm \hat q(\hat\sigma + \varepsilon)$ then puts at least 90\% of a new patient's held-out
 values inside it with probability at least 90\%. Because it scales with $\hat\sigma$, it is narrow
 where the samples agree and wide where they do not.
 
-\subsection{Significance}
+\subsection{Significance and novelty}
+\label{sec:novelty}
 
-Extensions~1 and 2 target the two simplifications of Section~\ref{sec:questions}: the pattern of the
-gaps across variables, and how stale each value is. Extension~3 uses the spread that CSDI computes
-but its evaluation discards, giving each imputed value a range with a guarantee, which is
-what a user of imputed values needs (Section~\ref{sec:why}).
+Extensions~1 and 2 target the two simplifications of Section~\ref{sec:questions}; Extension~3 gives
+each imputed value a range with a guarantee (Section~\ref{sec:why}). Against the closest work:
+\begin{itemize}
+  \item \textbf{Extension~1} encodes the whole mask, attending across hours and variables. CSDI
+        takes the mask as one more input channel, GRU-D and BRITS feed it to a recurrent
+        cell~\cite{che2018, cao2018}, and PRDIM predicts it from the values~\cite{sim2026prdim}.
+  \item \textbf{Extension~2} gives a diffusion denoiser each variable's time since last
+        observation, leaving its attention as published. GRU-D and T-LSTM give elapsed time to
+        recurrent cells~\cite{che2018, baytas2017}; DA-TASWDM reweights attention by sampling
+        density~\cite{xu2023}.
+  \item \textbf{Extension~3} gives CSDI's imputations a coverage guarantee per patient, with
+        scores scaled by the samples' spread~\cite{lei2018} and patients as the exchangeable
+        units~\cite{dunn2023}.
+\end{itemize}
 
 % =====================================================================================================
 \section{Evaluation Results}
@@ -402,14 +414,15 @@ matplotlib and einops; uv for a locked environment, Weights \& Biases for tracki
 \textbf{Reproducing our results.} Everything needed to reproduce our results is public at
 \url{https://github.com/jkelle11-source/msml612_project}: the code, the frozen configuration, every
 result record, and the trained weights, linked from the README. Its ``Reproducing the results''
-section gives the commands. Every table and figure in Section~\ref{sec:eval} rebuilds in seconds on any
-machine, and each model retrains with one command, in about 2 hours per run on an A100.
+section gives the commands. Every table and figure in Section~\ref{sec:eval} rebuilds in seconds from the
+committed records and the linked run folders, and each sweep model retrains with one command in
+about 2 hours on an A100.
 
 \subsection{Reproduction and comparison with baselines}
 
 Base CSDI first passed the reproduction bar on a separate set of three-seed runs, with an MAE of
 $0.222 \pm 0.004$, under the 0.24 threshold. Table~\ref{tab:baselines} compares the final five-seed
-base model with the baselines. Our base CSDI reaches $0.2197 \pm 0.0012$ with 10\% of values hidden
+base model, and our best model (Section~\ref{sec:ablation}), with the baselines. Our base CSDI reaches $0.2197 \pm 0.0012$ with 10\% of values hidden
 at random, within 1.2\% of the published 0.217 and closer to it than the independent rerun reported
 by CFMI \cite{simkus2025}. It stays close to the paper as more values are hidden: 0.3097 against
 0.301 at 50\% and 0.4800 against 0.481 at 90\%.
@@ -424,8 +437,8 @@ same hour, and the nearest visible value of the same variable is further away. O
 
 \begin{table}[t]
   \caption{Test MAE (standardized) with 10\%, 50\% and 90\% of recorded values hidden at random, and
-  10\% in 3-hour blocks. Our CSDI and BRITS: mean $\pm$ SE over seeds 42--46; cited rows as
-  published.}
+  10\% in 3-hour blocks. Our CSDI and BRITS: mean $\pm$ SE over seeds 42--46; our best model: seeds
+  42--44, random holdout only; cited rows as published.}
   \label{tab:baselines}
   \small
   \setlength{\tabcolsep}{2.5pt}
@@ -446,6 +459,7 @@ same hour, and the nearest visible value of the same variable is further away. O
     \midrule
     \textbf{CSDI base (ours)} & \textbf{0.2197}\,{\scriptsize$\pm$0.0012} & \textbf{0.3691}\,{\scriptsize$\pm$0.0006}
                               & \textbf{0.3097}\,{\scriptsize$\pm$0.0010} & \textbf{0.4800}\,{\scriptsize$\pm$0.0017} \\
+    \textbf{Ext 1+2, 128 ch.\ (ours, best)} & \textbf{0.2134}\,{\scriptsize$\pm$0.0009} & -- & -- & -- \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -524,12 +538,14 @@ and none has a CI that excludes zero, so we do not claim an interaction.
 \end{figure}
 
 \subsection{Ablation: model size, diffusion steps and encoder depth}
+\label{sec:ablation}
 
 In the ablation (Table~\ref{tab:ablation}), widening the network is the only change that helps. At 128 channels the combined model is better
 than at 64 by $-0.0048 \pm 0.0010$, with a 95\% CI that excludes zero, and its MAE over these three
 seeds, 0.2134, is below the published 0.217. 256 channels are also better than 64
 ($-0.0038 \pm 0.0007$), but not better than 128 (paired difference $+0.0010 \pm 0.0009$), so 128 is
-the best configuration. Base CSDI was not trained at 128 channels, so we credit this gain to the
+the best configuration: a larger Transformer denoiser, with 1.54 million weights against 0.52 million
+at 64 channels (Table~\ref{tab:width}). Base CSDI was not trained at 128 channels, so we credit this gain to the
 wider network; Section~\ref{sec:discussion} weighs it against its cost and discusses what it means.
 
 More diffusion steps made the model worse. Over all test patients, two hidden pH values, in records
@@ -700,21 +716,21 @@ visible values of 7 and 8) and at hour 32 (a rise the visible values show only a
 \subsection{Is the wider model worth its cost?}
 \label{sec:width-cost}
 
-Width 128 is the project's clearest gain, and Table~\ref{tab:width} sets it against both kinds of
+Width 128 is the project's clearest gain in accuracy, and Table~\ref{tab:width} sets it against both kinds of
 cost. We weigh it, and any change to the model, by three questions.
 
 \textbf{How often is each cost paid?} Training is paid once; inference is paid for every patient
 imputed. At 128 channels the model trained at a median of 10.0 seconds per epoch, against 10.5--11.1
 at 64 channels on the same GPU model, so a 200-epoch run still took about 0.6 to 0.8 hours. These
 times were logged by each run rather than measured in a controlled test, but they agree with the
-inference timing: at 64 channels each denoiser call is too small to keep the A100 busy, so a wider
-model puts idle capacity to work, and three times the weights costs far less than three times the
+inference timing, and both suggest that at 64 channels each denoiser call is too small to keep the
+A100 busy, so a wider model puts idle capacity to work, and three times the weights costs far less than three times the
 time. Width's cost therefore falls on inference, the cost paid for every patient
 (Section~\ref{sec:inference-cost}). Extensions~1 and 2 have the opposite profile: their extra cost falls
 almost entirely on training, so once trained they are nearly free to deploy.
 
 \textbf{What does each unit of cost buy?} For that extra inference time, width 128 lowers the MAE by
-2.2\%, the largest gain in the project, with a 95\% CI that excludes zero, and puts the model 1.7\%
+2.2\%, the largest accuracy gain in the project, with a 95\% CI that excludes zero, and puts the model 1.7\%
 below the published 0.217. Width 256 costs more still and buys nothing more, so 128 is the point
 worth paying for (Figure~\ref{fig:latency}). In absolute terms, imputing a patient's 48-hour
 record at 128 channels takes 3.2 seconds on one GPU, far less than the hour between rows of the
@@ -753,17 +769,21 @@ scores imputations of real gaps, which have no true values to compare with (Sect
 
 The likeliest reading is that the published width is short of capacity for this data. At 64
 channels each of the eight attention heads works in only 8 dimensions, against 16 at 128 channels,
-and the gain levels off by 128: 256 channels are no better ($+0.0010 \pm 0.0009$ against 128). This
-points to a finding about CSDI's configuration: the published width, which we kept, leaves room for a wider network to do better with the same training schedule.
+and the gain levels off by 128: 256 channels are no better ($+0.0010 \pm 0.0009$ against 128).
 
 Two readings remain open, because base CSDI was never trained at 128 channels. In the first, width
 helps on its own, and base at 128 channels would gain as much. In the second, width and the
 extensions interact: the extensions' extra signal pays off only once the denoiser has room to use
-it. The test is direct: training base at 128 channels on seeds 42--44 completes a two-by-two design
-of width and extensions, in under five A100-hours.
+it. The gates favour the first, at least for Extension~1: at 256 channels the mask encoder's gate
+stayed at about 0 on all three seeds ($|g| < 0.001$, against 0.12--0.21 at 64 and 128 channels on
+the same seeds), yet that model still beat 64 channels. The test is direct: training base at 128 channels on seeds 42--44 completes a two-by-two design
+of width and extensions, in under five A100-hours. If the first reading holds, CSDI's published
+width, which we kept, leaves room to improve with the same training schedule.
 
-Three things make the gain itself credible. It holds on every seed. It holds with
-weaker pairing than the main sweep: the two widths share data order, training masks and diffusion
+Four things make the gain itself credible. It holds on every seed. It holds on other patients:
+on the 400 validation patients, scored with 5 samples per value, every seed's final MAE is lower
+at 128 channels (0.2377 against 0.2445 on average). It holds with weaker pairing than the main
+sweep: the two widths share data order, training masks and diffusion
 noise, but cannot share starting weights, whose shapes differ, and the 95\% CI still excludes zero.
 And it needed no tuning: the wider models used the default learning rate and schedule unchanged, so
 a tuned 256-channel model might yet do better. Without the twelve bad-value patients the gain is
@@ -782,7 +802,7 @@ record of which values were taken, minus the values hidden as targets: on the te
 of the cells the model sees as missing are gaps that were never recorded (about 89\% in training,
 where half the recorded values are hidden on average). So the structure of real charting, such as
 labs drawn a few times a day and variables never measured in a stay, enters the encoder in full.
-What is artificial is the targets. The values hidden for training and scoring are chosen at random,
+Only the targets are artificial. The values hidden for training and scoring are chosen at random,
 so the model learns to reconstruct recorded values hidden at random. Under MAR this is close to the
 real task, as long as the variables that drive the missingness are among those the model sees.
 Under MNAR, never-recorded values differ systematically from recorded ones, and no method can learn
@@ -798,8 +818,9 @@ Four steps would carry Extension~1, and our evaluation, to these mechanisms:
         more often while the vital signs are stable (MAR), or values in the normal range more often
         (MNAR). Under MNAR the pattern of gaps says something about the missing values
         themselves, and that pattern is exactly what Extension~1 reads. Tracking its gain as the mechanism grows more informative
-        tests the setting it was built for, which holdouts missing completely at random cannot
-        reward. Results hold for the simulated mechanism, so it must be reported with
+        tests where reading the pattern should pay most, which holdouts missing completely at
+        random reward little: PRDIM, a diffusion imputer that models the mask, gains over its
+        baselines under MNAR but less under MCAR~\cite{sim2026prdim}. Results hold for the simulated mechanism, so it must be reported with
         them~\cite{qian2025}.
   \item \textbf{Scoring real gaps downstream.} Real gaps have no true values, but every Set~A stay
         has its in-hospital outcome (554 of the 4,000 patients died). Imputing the real gaps with
@@ -931,6 +952,11 @@ W.~Du, J.~Wang, L.~Qian, Y.~Yang, Z.~Ibrahim, F.~Liu, Z.~Wang, H.~Liu, Z.~Zhao, 
 \newblock TSI-Bench: Benchmarking time series imputation.
 \newblock arXiv:2406.12747, 2024.
 
+\bibitem{dunn2023}
+R.~Dunn, L.~Wasserman, and A.~Ramdas.
+\newblock Distribution-free prediction sets for two-layer hierarchical models.
+\newblock \emph{Journal of the American Statistical Association}, 118(544):2491--2502, 2023.
+
 \bibitem{fortuin2020}
 V.~Fortuin, D.~Baranchuk, G.~R\"{a}tsch, and S.~Mandt.
 \newblock GP-VAE: Deep probabilistic time series imputation.
@@ -1014,6 +1040,11 @@ I.~Silva, G.~Moody, D.~J. Scott, L.~A. Celi, and R.~G. Mark.
   Challenge 2012.
 \newblock \emph{Computing in Cardiology}, 39:245--248, 2012.
 
+\bibitem{sim2026prdim}
+G.~Sim, S.~Lee, H.~Bae, B.~Na, D.~Kwon, J.-H. Hwang, J.-Y. Lim, and I.-C. Moon.
+\newblock Missing pattern recognized diffusion imputation model for missing not at random.
+\newblock arXiv:2605.25439, 2026.
+
 \bibitem{simkus2025}
 V.~Simkus and M.~U. Gutmann.
 \newblock CFMI: Flow matching for missing data imputation.
@@ -1056,6 +1087,13 @@ J.~Wang, W.~Du, Y.~Yang, L.~Qian, W.~Cao, K.~Zhang, W.~Wang, Y.~Liang, and Q.~We
 H.~Wu, T.~Hu, Y.~Liu, H.~Zhou, J.~Wang, and M.~Long.
 \newblock TimesNet: Temporal 2D-variation modeling for general time series analysis.
 \newblock In \emph{International Conference on Learning Representations (ICLR)}, 2023.
+
+\bibitem{xu2023}
+J.~Xu, F.~Lyu, and P.~C. Yuen.
+\newblock Density-aware temporal attentive step-wise diffusion model for medical time series
+  imputation.
+\newblock In \emph{Proceedings of the 32nd ACM International Conference on Information and
+  Knowledge Management (CIKM)}, pages 2836--2845, 2023.
 
 \bibitem{yoon2018gain}
 J.~Yoon, J.~Jordon, and M.~van~der Schaar.
